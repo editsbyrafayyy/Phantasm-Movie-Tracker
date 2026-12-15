@@ -39,7 +39,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/(favicon-.*\\.png|apple-touch-icon\\.png|site\\.webmanifest)',
+        source: '/(favicon-.*\\.png|apple-touch-icon\\.png|android-chrome-.*\\.png|maskable-.*\\.png|icon\\.svg|site\\.webmanifest)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
         ],

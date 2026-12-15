@@ -8,6 +8,7 @@ import MovieGrid from '@/components/vault/MovieGrid';
 import { VaultSkeleton } from '@/components/vault/VaultSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
+import { scoresOf } from '@/lib/dial';
 import type { VaultGridEntry } from '@/lib/types';
 
 export const metadata: Metadata = {
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 /** Columns the grid, cards and filters actually read. */
 const GRID_SELECT =
   'id, subgenre, secondary_tag, recommend, total, created_at, ' +
+  'atmosphere, story, characters, pacing, visuals, thrill, sound, impact, bonus, ' +
   'movie:movies (title, year, runtime_min, poster_url, backdrop_url, director, tmdb_id, cast_list)';
 
 type CastItem = string | { name?: string | null } | null;
@@ -26,6 +28,9 @@ interface GridRow {
   secondary_tag: string | null;
   recommend: VaultGridEntry['recommend'];
   total: number | null;
+  atmosphere?: number | null; story?: number | null; characters?: number | null; pacing?: number | null;
+  visuals?: number | null; thrill?: number | null; sound?: number | null; impact?: number | null;
+  bonus?: number | null;
   created_at: string;
   movie: (Omit<VaultGridEntry['movie'], 'cast_names'> & { cast_list?: CastItem[] | null }) | null;
 }
@@ -53,6 +58,8 @@ function toGridEntry(row: GridRow): VaultGridEntry {
     secondary_tag: row.secondary_tag ?? null,
     recommend: row.recommend ?? null,
     total: row.total,
+    scores: scoresOf(row),
+    bonus: row.bonus === 1,
     created_at: row.created_at,
     movie: {
       title: m?.title ?? 'Unknown',

@@ -8,6 +8,7 @@ import MovieCard from './MovieCard';
 import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState } from './VaultFilters';
 import SubgenreDistributionBar from './SubgenreDistributionBar';
 import Toast from '@/components/ui/Toast';
+import { DialInspectorProvider } from '@/components/dial/DialInspector';
 import type { VaultGridEntry } from '@/lib/types';
 
 interface MovieGridProps {
@@ -198,7 +199,7 @@ export default function MovieGrid({ entries }: MovieGridProps) {
           </div>
         )
       ) : (
-        <>
+        <DialInspectorProvider>
           <ul
             className={`movie-grid vault-movie-grid${compact ? ' compact-grid' : ''}${selectMode ? ' is-selecting' : ''}`}
             aria-label={`${filtered.length} films`}
@@ -217,7 +218,7 @@ export default function MovieGrid({ entries }: MovieGridProps) {
             ))}
           </ul>
           {hasMore && <div ref={sentinelRef} className="vault-grid-sentinel" aria-hidden="true" />}
-        </>
+        </DialInspectorProvider>
       )}
 
       {selectMode && (

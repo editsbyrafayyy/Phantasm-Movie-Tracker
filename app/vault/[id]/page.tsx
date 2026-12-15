@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { createServerSupabaseClient, createServiceClient } from '@/lib/supabase/server';
 import { getMovieFranchise } from '@/lib/config';
 import MovieDetailV3 from '@/components/vault/MovieDetailV3';
+import { scoresOf } from '@/lib/dial';
 import type { Entry, RelatedEntry } from '@/lib/types';
 
 type Props = { params: Promise<{ id: string }> };
@@ -82,15 +83,15 @@ export default async function VaultEntryPage({ params }: Props) {
   const related = ((relatedData ?? []) as unknown as RelatedRow[]).filter(r => r.movie);
 
   // A member viewing the owner's film: link their own rating if they've logged it.
-  let viewerEntry: { id: string; total: number | null } | null = null;
+  let viewerEntry: { id: string; total: number | null; scores: (number | null)[] | null } | null = null;
   if (sessionUserId && !isEntryOwner) {
     const { data } = await supabase
       .from('entries')
-      .select('id, total')
+      .select('id, total, atmosphere, story, characters, pacing, visuals, thrill, sound, impact')
       .eq('movie_id', entry.movie_id)
       .eq('user_id', sessionUserId)
       .maybeSingle();
-    viewerEntry = data ?? null;
+    viewerEntry = data ? { id: data.id, total: data.total, scores: scoresOf(data) } : null;
   }
 
   const current = entry;

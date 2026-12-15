@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { User, LogOut, ChevronDown } from 'lucide-react';
 import ToastHistoryModal from '@/components/ui/ToastHistoryModal';
 import { useAuth } from '@/components/layout/AuthProvider';
+import VisitorMark from '@/components/brand/VisitorMark';
 
 interface NavItem { href: string; label: string }
 
@@ -74,14 +75,7 @@ export default function StreamRail() {
       <div className="navbar-container unified-navbar-container">
         <div className="navbar-left-group">
           <Link href="/" className="navbar-logo" aria-label="Phantasm home">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/apple-touch-icon.png?v=2"
-              alt=""
-              width={26}
-              height={26}
-              className="navbar-logo-icon-img"
-            />
+            <VisitorMark size={26} live parts={{ lid: .3, pupil: true }} className="navbar-logo-mark" />
             <span className="navbar-logo-text">PHANTASM</span>
           </Link>
 

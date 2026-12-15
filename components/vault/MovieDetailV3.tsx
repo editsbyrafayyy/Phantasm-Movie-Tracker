@@ -34,7 +34,7 @@ interface MovieDetailV3Props {
   isSiteOwner?:     boolean;
   canStream:        boolean;
   /** The signed-in member's own rating of this film, when viewing someone else's entry. */
-  viewerEntry?:     { id: string; total: number | null } | null;
+  viewerEntry?:     { id: string; total: number | null; scores?: (number | null)[] | null } | null;
 }
 
 type ToastState = { message: string; type: ToastType; onUndo?: () => void } | null;
@@ -208,7 +208,7 @@ export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwne
           />
         </div>
 
-        <DetailSidebar entry={entry} />
+        <DetailSidebar entry={entry} compare={viewerEntry?.scores ?? null} />
 
         <div className="vdetail-rest">
           <FranchiseTrack currentId={entry.id} currentTitle={title} entries={franchiseEntries} />

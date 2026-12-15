@@ -11,6 +11,8 @@ import { staggerEnter, cardSpring } from '@/lib/motion';
 import type { VaultGridEntry } from '@/lib/types';
 import { useAuth } from '@/components/layout/AuthProvider';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
+import ScoreDial from '@/components/dial/ScoreDial';
+import { useDialInspector } from '@/components/dial/DialInspector';
 import { VERDICT_LABEL, VERDICT_SHORT, verdictColor } from './verdict';
 import { formatRuntime } from './format';
 
@@ -31,6 +33,7 @@ const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ
 function MovieCard({ entry, index, priority = false, selectMode = false, selected = false, onToggleSelect, onSubgenreClick }: MovieCardProps) {
   const { user } = useAuth();
   const pathname = usePathname();
+  const inspector = useDialInspector();
   const { movie, total, recommend, subgenre } = entry;
 
   const title    = movie.title ?? 'Unknown';
@@ -75,7 +78,29 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
 
       <div className="movie-card-overlay" aria-hidden="true" />
 
-      {hasScore && <span className="movie-card-score" aria-hidden="true">{total}</span>}
+      {hasScore && (
+        <span
+          className={`movie-card-score${entry.scores ? ' has-dial' : ''}`}
+          aria-hidden="true"
+          onPointerEnter={entry.scores ? e => {
+            if (e.pointerType !== 'mouse' || !inspector) return;
+            inspector.open({
+              id: entry.id,
+              title,
+              meta: [year, subgenre].filter(Boolean).join(' · '),
+              verdict: recLabel,
+              verdictColor: recColor,
+              scores: entry.scores!,
+              bonus: entry.bonus,
+              total: total!,
+            }, e.currentTarget);
+          } : undefined}
+          onPointerLeave={entry.scores ? () => inspector?.close(entry.id) : undefined}
+        >
+          {entry.scores && <ScoreDial scores={entry.scores} bonus={entry.bonus} size={16} sockets={false} />}
+          {total}
+        </span>
+      )}
 
       {selectMode && (
         <span className={`movie-card-check${selected ? ' is-checked' : ''}`} aria-hidden="true">

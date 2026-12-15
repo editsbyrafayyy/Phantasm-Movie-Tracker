@@ -1,5 +1,7 @@
 import type { ProfileStats } from '@/lib/profileStats';
 import BarList from './BarList';
+import DialFull from '@/components/dial/DialFull';
+import { DIAL_FIELDS } from '@/lib/dial';
 
 const fmtAvg = (n: number | null) => (n === null ? null : n.toFixed(1));
 
@@ -25,10 +27,19 @@ export function SubgenreCard({ data }: { data: ProfileStats['subgenres'] }) {
 /** Rating categories as a share of their maximum — what films earn from you. */
 export function CategoryCard({ data, voice = 'you' }: { data: ProfileStats['categories']; voice?: 'you' | 'me' }) {
   if (!data.length) return null;
+  // The dial wants categories in scoring order; the bars below stay sorted best-first.
+  const avgScores = DIAL_FIELDS.map(f => data.find(c => c.label === f.label)?.avg ?? null);
   return (
     <section className="stat-card" aria-labelledby="pstat-cats">
       <h3 id="pstat-cats" className="stat-card-label">{voice === 'me' ? 'What I reward' : 'What you reward'}</h3>
       <p className="stat-card-desc">{voice === 'me' ? 'My' : 'Your'} average in each category, as a share of what it&rsquo;s worth.</p>
+      <DialFull
+        scores={avgScores}
+        bonus={false}
+        total={+avgScores.reduce<number>((n, v) => n + (v ?? 0), 0).toFixed(2)}
+        label="Average"
+        className="stat-card-dial"
+      />
       <BarList rows={data.map(c => ({ name: c.label, pct: c.pct, value: `${c.pct}%` }))} />
     </section>
   );

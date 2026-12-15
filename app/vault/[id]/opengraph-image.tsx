@@ -2,17 +2,24 @@ import { ImageResponse } from 'next/og';
 import { createServiceClient } from '@/lib/supabase/server';
 import { RECOMMEND_COLOR } from '@/lib/config';
 import { loadDisplayFont } from '@/lib/ogFont';
+import { visitorSvg } from '@/lib/visitor';
+import { dialSvg, scoresOf } from '@/lib/dial';
 
 export const alt = 'A film rated on Phantasm';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 const OWNER = process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy';
+const svgUri = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+const MARK = svgUri(visitorSvg({ cut: 'small', size: 80 }));
 
 interface Row {
   user_id: string;
   total: number | null;
   recommend: string | null;
+  bonus: number | null;
+  atmosphere: number | null; story: number | null; characters: number | null; pacing: number | null;
+  visuals: number | null; thrill: number | null; sound: number | null; impact: number | null;
   subgenre: string;
   movie: { title: string; year: number | null; director: string | null; poster_url: string | null } | null;
 }
@@ -23,7 +30,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const [{ data }, font] = await Promise.all([
     createServiceClient()
       .from('entries')
-      .select('user_id, total, recommend, subgenre, movie:movies (title, year, director, poster_url)')
+      .select('user_id, total, recommend, subgenre, bonus, atmosphere, story, characters, pacing, visuals, thrill, sound, impact, movie:movies (title, year, director, poster_url)')
       .eq('id', id)
       .maybeSingle(),
     loadDisplayFont(),
@@ -34,6 +41,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const display = font ? 'Bebas' : undefined;
   const scored = entry && (entry.total ?? 0) > 0;
   const verdictColor = entry?.recommend ? RECOMMEND_COLOR[entry.recommend] ?? '#e63232' : '#e63232';
+  const scores = entry ? scoresOf(entry) : null;
   const meta = entry ? [entry.movie!.year, entry.movie!.director, entry.subgenre].filter(Boolean).join('  ·  ') : '';
 
   return new ImageResponse(
@@ -43,7 +51,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <img src={entry.movie.poster_url} alt="" width={345} height={518} style={{ borderRadius: 10, objectFit: 'cover', border: '1px solid rgba(255,255,255,0.12)' }} />
         )}
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', fontFamily: display, fontSize: 30, letterSpacing: 6, color: '#e63232' }}>PHANTASM</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <img src={MARK} alt="" width={40} height={40} />
+            <div style={{ display: 'flex', fontFamily: display, fontSize: 30, letterSpacing: 6, color: '#e63232' }}>PHANTASM</div>
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', fontFamily: display, fontSize: entry && entry.movie!.title.length > 26 ? 76 : 104, lineHeight: 0.95 }}>
               {entry ? entry.movie!.title : `${OWNER}’s horror vault`}
@@ -65,6 +76,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               )}
               <div style={{ display: 'flex', fontSize: 22, color: '#a0a0a0' }}>Rated by {OWNER}</div>
             </div>
+            {scores && (
+              <img src={svgUri(dialSvg(scores, entry!.bonus === 1, 400))} alt="" width={200} height={200} style={{ marginLeft: 'auto' }} />
+            )}
           </div>
         </div>
       </div>

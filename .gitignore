@@ -64,3 +64,5 @@ scratch/
 !README.md
 
 *.sql
+# ── Playwright MCP output ──
+.playwright-mcp/

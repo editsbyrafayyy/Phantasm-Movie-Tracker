@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Eye, EyeOff } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
+import VisitorMark from '@/components/brand/VisitorMark';
 
 /** Only same-origin relative paths are allowed as post-login destinations. */
 function safeNext(raw: string | null): string {
@@ -64,6 +65,9 @@ function LoginForm() {
   return (
     <section className="login-page">
       <div className="login-container">
+        <div className="login-mark">
+          <VisitorMark size={76} live parts={{ lid: .3, pupil: true, trail: true }} />
+        </div>
         {/* Headline */}
         <PageHeader
           title="Sign in"

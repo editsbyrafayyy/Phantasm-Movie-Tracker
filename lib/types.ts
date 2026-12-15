@@ -53,6 +53,9 @@ export interface VaultGridEntry {
   secondary_tag: string | null;
   recommend:     Recommend | null;
   total:         number | null;
+  /** The eight category scores in dial order, or null when the entry isn't scored. */
+  scores:        (number | null)[] | null;
+  bonus:         boolean;
   created_at:    string;
   movie: {
     title:        string;

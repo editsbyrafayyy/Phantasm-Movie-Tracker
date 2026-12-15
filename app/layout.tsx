@@ -37,16 +37,18 @@ const playfairDisplay = Playfair_Display({
 export const metadata: Metadata = {
   title:       'Phantasm — Horror Film Tracker',
   description: 'My horror movie tracker. It started as a Google Sheet; now my friends and I log everything we watch here.',
+  // ?v= busts the day-long cache on these files (next.config.ts) after an icon change.
   icons: {
     icon: [
-      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
-      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icon.svg?v=3', type: 'image/svg+xml' },
+      { url: '/favicon-32x32.png?v=3', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png?v=3', sizes: '16x16', type: 'image/png' },
     ],
     apple: [
-      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon.png?v=3', sizes: '180x180', type: 'image/png' },
     ],
   },
-  manifest: '/site.webmanifest',
+  manifest: '/site.webmanifest?v=3',
 };
 
 export const viewport: Viewport = {
@@ -65,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#080808" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Phantasm" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="background-color" content="#080808" />
       </head>
