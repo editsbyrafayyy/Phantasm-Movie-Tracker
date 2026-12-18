@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import Image from 'next/image';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { Film, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -197,7 +197,7 @@ export default function RecentlyViewedRow({ reserve = false }: { reserve?: boole
 
       <div className="recently-viewed-row" ref={scrollRef} onScroll={updateScrollState}>
         {items.map(item => (
-          <Link key={item.id} href={`/vault/${item.id}`} className="recently-viewed-card">
+          <IntentLink key={item.id} href={`/vault/${item.id}`} className="recently-viewed-card">
             <div className="recently-viewed-poster">
               {item.poster_url ? (
                 <Image
@@ -222,7 +222,7 @@ export default function RecentlyViewedRow({ reserve = false }: { reserve?: boole
 
             <p className="recently-viewed-title">{item.title}</p>
             {item.year && <p className="recently-viewed-year">{item.year}</p>}
-          </Link>
+          </IntentLink>
         ))}
       </div>
     </section>

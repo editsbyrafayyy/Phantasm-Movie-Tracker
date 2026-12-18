@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import type { HotTake } from '@/lib/profileStats';
 import FilmThumb from './FilmThumb';
 
@@ -10,7 +10,7 @@ function TakeList({ title, items, mine }: { title: string; items: HotTake[]; min
       <ul className="pstat-list">
         {items.map(t => (
           <li key={t.id}>
-            <Link href={`/vault/${t.id}`} className="pstat-film-row">
+            <IntentLink href={`/vault/${t.id}`} className="pstat-film-row">
               <FilmThumb src={t.poster} />
               <span className="pstat-film-main">
                 <span className="pstat-film-title">{t.title}</span>
@@ -19,7 +19,7 @@ function TakeList({ title, items, mine }: { title: string; items: HotTake[]; min
               <span className={`pstat-delta ${t.delta > 0 ? 'is-up' : 'is-down'}`}>
                 {t.delta > 0 ? '+' : '−'}{Math.abs(t.delta).toFixed(1)}
               </span>
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ul>

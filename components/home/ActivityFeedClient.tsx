@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react';
 import Image from 'next/image';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import { Film, ChevronDown, ChevronUp } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 
@@ -156,7 +156,7 @@ export default function ActivityFeedClient({ items }: { items: ActivityItem[] })
           );
 
           return item.href ? (
-            <Link key={item.id} href={item.href} className="activity-item">{body}</Link>
+            <IntentLink key={item.id} href={item.href} className="activity-item">{body}</IntentLink>
           ) : (
             <div key={item.id} className="activity-item is-static">{body}</div>
           );

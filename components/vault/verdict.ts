@@ -20,6 +20,14 @@ export const VERDICT_SHORT: Record<string, string> = {
   Garbage: 'Garbage',
 };
 
+/** What the film page's rubber stamp says. */
+export const VERDICT_STAMP: Record<string, string> = {
+  Peak:    'Peak',
+  Yes:     'Recommended',
+  No:      'Skip it',
+  Garbage: 'Garbage',
+};
+
 export function verdictColor(v: string | null | undefined): string | undefined {
   return v ? RECOMMEND_COLOR[v] : undefined;
 }

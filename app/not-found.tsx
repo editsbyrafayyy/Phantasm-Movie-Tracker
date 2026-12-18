@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import VisitorMark from '@/components/brand/VisitorMark';
+import AjarMark from '@/components/brand/AjarMark';
 
 export default function NotFound() {
   return (
     <div className="empty-state app-status-page">
       <div className="app-status-mark">
-        <VisitorMark size={92} live parts={{ lid: .3, pupil: true, trail: true }} />
+        <AjarMark size={104} live />
       </div>
       <p className="app-status-code" aria-hidden="true">404</p>
       <h1 className="empty-state-title app-status-title">This page is dead</h1>

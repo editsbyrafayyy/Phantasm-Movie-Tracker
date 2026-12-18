@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Copy, Layers, Link2, Pencil, Pin, Play, Plus, Trash2 } from 'lucide-react';
+import { Copy, Gauge, Layers, Link2, Pencil, Pin, Play, Plus, Share2, Trash2 } from 'lucide-react';
 import type { Entry } from '@/lib/types';
 
 interface DetailActionsProps {
@@ -16,13 +16,14 @@ interface DetailActionsProps {
   onSaveToStack:     () => void;
   onCopySummary:     () => void;
   onCopyLink:        () => void;
+  onShare:           () => void;
   onDelete:          () => void;
 }
 
 /** Primary (watch) + secondary actions for a vault entry. */
 export default function DetailActions({
   entry, canStream, viewerEntry, isOwner, isSiteOwner, mustWatch, togglingMustWatch,
-  onToggleMustWatch, onSaveToStack, onCopySummary, onCopyLink, onDelete,
+  onToggleMustWatch, onSaveToStack, onCopySummary, onCopyLink, onShare, onDelete,
 }: DetailActionsProps) {
   const { movie } = entry;
   const title = movie.title ?? 'Unknown';
@@ -77,9 +78,17 @@ export default function DetailActions({
 
       {isOwner && (
         <Link href={`/update?id=${entry.id}`} className="btn-secondary">
-          <Pencil size={16} aria-hidden="true" />
-          Edit
+          {(entry.total ?? 0) > 0
+            ? <><Pencil size={16} aria-hidden="true" />Edit</>
+            : <><Gauge size={16} aria-hidden="true" />Score it</>}
         </Link>
+      )}
+
+      {!canStream && (
+        <button type="button" onClick={onShare} className="btn-secondary">
+          <Share2 size={16} aria-hidden="true" />
+          Share
+        </button>
       )}
 
       {canStream && (

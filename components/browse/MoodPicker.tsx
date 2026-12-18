@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import Link  from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { SlidersHorizontal, ChevronDown, X } from 'lucide-react';
@@ -185,7 +185,7 @@ export default function MoodPanel({ id, open, onClose }: MoodPanelProps) {
                     {results.map(film => {
                       const name = film.title ?? film.name ?? '';
                       return (
-                        <Link
+                        <IntentLink
                           key={film.id}
                           href={`/stream/tmdb/${film.id}?type=movie&from=${encodeURIComponent(pathname)}`}
                           className="mood-result-card"
@@ -210,7 +210,7 @@ export default function MoodPanel({ id, open, onClose }: MoodPanelProps) {
                           <p className="mood-result-year">
                             {(film.release_date ?? film.first_air_date ?? '').slice(0, 4)}
                           </p>
-                        </Link>
+                        </IntentLink>
                       );
                     })}
                   </div>

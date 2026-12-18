@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import { Plus } from 'lucide-react';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
 import type { TmdbDiscoverMovie } from '@/lib/tmdb';
@@ -27,7 +27,7 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
 
   return (
     <article className="browse-card">
-      <Link
+      <IntentLink
         href={`/stream/tmdb/${movie.id}?type=${mediaType}&from=${encodeURIComponent(from)}`}
         className="browse-card-link"
       >
@@ -50,18 +50,18 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
         <p className="browse-card-meta">
           {year ? `${year} · ` : ''}{mediaType === 'movie' ? 'Movie' : 'Series'}
         </p>
-      </Link>
+      </IntentLink>
 
       {canSave && (
         <div className="browse-card-actions">
-          <Link
+          <IntentLink
             href={`/add?tmdbId=${movie.id}&type=${mediaType}&title=${encodeURIComponent(title)}`}
             className="browse-card-action"
             aria-label={`Rate and add ${title} to your vault`}
             title="Rate & add to vault"
           >
             <Plus size={16} />
-          </Link>
+          </IntentLink>
           <WatchlistButton
             tmdbId={movie.id}
             mediaType={mediaType}

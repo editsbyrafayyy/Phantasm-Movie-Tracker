@@ -7,6 +7,9 @@ import { logToastEvent } from '@/components/ui/ToastHistoryModal';
 
 export type ToastType = 'success' | 'error' | 'loading';
 
+/** Stamped on the tag. */
+const KIND: Record<ToastType, string> = { success: 'Filed', error: 'Problem', loading: 'Working' };
+
 interface ToastProps {
   message:   string;
   type:      ToastType;
@@ -57,7 +60,11 @@ export default function Toast({ message, type, onDismiss, onUndo, undoLabel = 'U
       role={type === 'error' ? 'alert' : 'status'}
       aria-live={type === 'error' ? 'assertive' : 'polite'}
     >
-      <span className="toast-message">{message}</span>
+      <span className="toast-hole" aria-hidden="true" />
+      <span className="toast-message">
+        <span className="toast-kind" aria-hidden="true">{KIND[type]}</span>
+        {message}
+      </span>
       {onUndo && (
         <button
           type="button"

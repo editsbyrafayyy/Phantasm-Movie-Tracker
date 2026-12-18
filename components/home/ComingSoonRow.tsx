@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import { useRouter, usePathname } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -60,9 +60,9 @@ function CardShell({ href, label, onClick, children }: {
     return <div className="stream-card-link" role="group" aria-label={label}>{children}</div>;
   }
   return (
-    <Link href={href} className="stream-card-link" aria-label={label} onClick={onClick} draggable={false}>
+    <IntentLink href={href} className="stream-card-link" aria-label={label} onClick={onClick} draggable={false}>
       {children}
-    </Link>
+    </IntentLink>
   );
 }
 

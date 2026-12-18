@@ -7,13 +7,16 @@ import CategoryRow from '@/components/browse/CategoryRow';
 import VaultFilter    from '@/components/home/VaultFilter';
 import ComingSoonWidget from '@/components/home/ComingSoonWidget';
 import RouletteTrigger from '@/components/home/RouletteTrigger';
+import HotTakes from '@/components/home/HotTakes';
+import Graveyard from '@/components/home/Graveyard';
 import ActivityFeed, { ActivityFeedSkeleton } from '@/components/home/ActivityFeed';
 import RecentlyViewedRow, { RECENT_HINT_COOKIE } from '@/components/home/RecentlyViewedRow';
 import MemberCorner from '@/components/home/MemberCorner';
 import DareSection from '@/components/home/DareSection';
 import PageHeader from '@/components/ui/PageHeader';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSessionUser } from '@/lib/session';
 import { getOwnerEntries } from '@/lib/data';
+import { toHeroSlide, toHomeCard } from '@/lib/homeCards';
 import type { Entry } from '@/lib/types';
 
 const SUBGENRE_ORDER = [
@@ -43,16 +46,8 @@ export default async function HomePage() {
   let entries: Entry[] = [];
 
   try {
-    const authPromise    = createServerSupabaseClient().then(s => s.auth.getUser());
-    const entriesPromise = getOwnerEntries();
-
-    const [authResult, fetchedEntries] = await Promise.all([
-      authPromise,
-      entriesPromise,
-    ]);
-
-    user    = authResult.data.user;
-    entries = fetchedEntries;
+    [user, entries] = await Promise.all([getSessionUser(), getOwnerEntries()]);
+    entries = entries.filter(e => e.movie);
   } catch {
     // Network unavailable — render with empty data, no crash
   }
@@ -65,29 +60,34 @@ export default async function HomePage() {
   const mustWatchEntries = entries.filter(e => e.must_watch === true);
   const remainingEntries = entries.filter(e => e.must_watch !== true);
 
+  // One slim object per film, shared by every section so React sends each film once.
+  const cards = new Map(entries.map(e => [e.id, toHomeCard(e)]));
+  const toCards = (list: Entry[]) => list.map(e => cards.get(e.id)!);
+
   const byScore = (a: Entry, b: Entry) => (b.total ?? 0) - (a.total ?? 0);
   const peak = entries.filter(e => e.recommend === 'Peak').sort(byScore);
   // Guests get a way in: the must-watch picks, or the best of the Peak shelf.
   const startHere = mustWatchEntries.length >= 4 ? mustWatchEntries : peak.slice(0, 10);
   const shame = entries.filter(e => e.recommend === 'Garbage').sort((a, b) => (a.total ?? 0) - (b.total ?? 0)).slice(0, 15);
 
-  // Hot takes: biggest disagreements with IMDb, either direction.
-  const takes = entries
+  // Hot takes: the five biggest disagreements with IMDb in each direction.
+  const disagreements = entries
     .filter(e => (e.total ?? 0) > 0 && e.movie.imdb_rating)
-    .map(e => ({ e, delta: (e.total ?? 0) - Number(e.movie.imdb_rating) }))
+    .map(e => ({ film: cards.get(e.id)!, imdb: Number(e.movie.imdb_rating), delta: (e.total ?? 0) - Number(e.movie.imdb_rating) }))
     .filter(t => Math.abs(t.delta) >= 1.5)
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-    .slice(0, 12);
-  const takeCaptions = Object.fromEntries(takes.map(({ e, delta }) => [
-    e.id, `IMDb ${Number(e.movie.imdb_rating).toFixed(1)} · ${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)}`,
-  ]));
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const takes = [
+    ...disagreements.filter(t => t.delta > 0).slice(0, 5),
+    ...disagreements.filter(t => t.delta < 0).slice(0, 5),
+  ].map(({ film, imdb }) => ({ film, imdb }));
 
   // Top-rated entries with BOTH poster AND backdrop for the hero carousel
   // Films only: a series' score covers a whole season, so it doesn't rank against films.
   const slides = remainingEntries
     .filter(e => e.movie.media_type !== 'tv' && e.movie.backdrop_url && e.movie.poster_url)
     .sort((a, b) => (b.total ?? 0) - (a.total ?? 0))
-    .slice(0, 8);
+    .slice(0, 8)
+    .map(toHeroSlide);
 
   return (
     <div className="browse-page home-page">
@@ -120,41 +120,29 @@ export default async function HomePage() {
       <RecentlyViewedRow reserve={hasRecent} />
 
       {!user && startHere.length > 0 ? (
-        <CategoryRow label="Start here" heading={{ title: 'Start', accent: 'here', subtitle: 'First time here? I’d start with these.' }} entries={startHere} />
+        <CategoryRow label="Start here" heading={{ title: 'Start', accent: 'here', subtitle: 'First time here? I’d start with these.' }} entries={toCards(startHere)} />
       ) : mustWatchEntries.length > 0 && (
-        <CategoryRow label="Must watch" entries={mustWatchEntries} />
+        <CategoryRow label="Must watch" entries={toCards(mustWatchEntries)} />
       )}
 
       {user?.id !== process.env.OWNER_USER_ID && <DareSection />}
-
-      <Suspense fallback={null}>
-        <ComingSoonWidget linkable={!!user} />
-      </Suspense>
 
       {peak.length > 0 && (
         <CategoryRow
           label="Rated Peak"
           heading={{ title: 'Rated', accent: 'peak', subtitle: 'The highest verdict I give out. Not many films get it.' }}
-          entries={peak.slice(0, 15)}
+          entries={toCards(peak.slice(0, 15))}
+          lazy
         />
       )}
 
-      {takes.length > 0 && (
-        <CategoryRow
-          label="Hot takes"
-          heading={{ title: 'Hot', accent: 'takes', subtitle: 'Where IMDb and I don’t agree, sometimes by a lot.' }}
-          entries={takes.map(t => t.e)}
-          captions={takeCaptions}
-        />
-      )}
+      {takes.length > 0 && <HotTakes takes={takes} />}
 
-      {shame.length > 0 && (
-        <CategoryRow
-          label="Hall of shame"
-          heading={{ title: 'Hall of', accent: 'shame', subtitle: 'Rated Garbage. I watched these so you don’t have to.' }}
-          entries={shame}
-        />
-      )}
+      {shame.length > 0 && <Graveyard films={toCards(shame)} />}
+
+      <Suspense fallback={null}>
+        <ComingSoonWidget linkable={!!user} />
+      </Suspense>
 
       <Suspense fallback={<ActivityFeedSkeleton />}>
         <ActivityFeed />
@@ -166,14 +154,14 @@ export default async function HomePage() {
             as="section"
             title="From the"
             accent="vault"
-            subtitle="Everything I’ve logged, sorted by subgenre."
-            actions={<Suspense fallback={null}><RouletteTrigger entries={entries} canStream={!!user} /></Suspense>}
+            subtitle="Everything I’ve logged, shelved by subgenre. Pull a tape out to see it."
+            actions={<Suspense fallback={null}><RouletteTrigger entries={toCards(entries)} canStream={!!user} /></Suspense>}
             className="home-vault-header"
           />
         </div>
 
         <VaultFilter
-          entries={remainingEntries}
+          entries={toCards(entries)}
           subgenreOrder={SUBGENRE_ORDER}
           ownerName={ownerName}
           canAdd={!!user}

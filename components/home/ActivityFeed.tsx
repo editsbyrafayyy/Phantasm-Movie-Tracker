@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSessionUser } from '@/lib/session';
 import ActivityFeedClient, { type ActivityItem } from './ActivityFeedClient';
 
 type RawActivity = Omit<ActivityItem, 'href' | 'timeLabel'>;
@@ -37,7 +38,7 @@ function toActivityItems(rows: RawActivity[], ownerId: string | undefined, viewe
 export default async function ActivityFeed() {
   const supabase = await createServerSupabaseClient();
 
-  const [{ data, error }, { data: auth }] = await Promise.all([
+  const [{ data, error }, viewer] = await Promise.all([
     supabase
       .from('entries')
       .select(`
@@ -55,14 +56,14 @@ export default async function ActivityFeed() {
       `)
       .order('updated_at', { ascending: false })
       .limit(30),
-    supabase.auth.getUser(),
+    getSessionUser(),
   ]);
 
   if (error || !data || data.length === 0) return null;
 
   // /vault/[id] only resolves the owner's entries and the viewer's own entries.
   const ownerId = process.env.OWNER_USER_ID;
-  const viewerId = auth.user?.id ?? null;
+  const viewerId = viewer?.id ?? null;
   const items = toActivityItems(data as unknown as RawActivity[], ownerId, viewerId);
 
   if (!items.length) return null;

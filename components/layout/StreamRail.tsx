@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { User, LogOut, ChevronDown } from 'lucide-react';
 import ToastHistoryModal from '@/components/ui/ToastHistoryModal';
 import { useAuth } from '@/components/layout/AuthProvider';
-import VisitorMark from '@/components/brand/VisitorMark';
+import AjarMark from '@/components/brand/AjarMark';
 
 interface NavItem { href: string; label: string }
 
@@ -75,7 +75,7 @@ export default function StreamRail() {
       <div className="navbar-container unified-navbar-container">
         <div className="navbar-left-group">
           <Link href="/" className="navbar-logo" aria-label="Phantasm home">
-            <VisitorMark size={26} live parts={{ lid: .3, pupil: true }} className="navbar-logo-mark" />
+            <AjarMark size={30} live className="navbar-logo-mark" />
             <span className="navbar-logo-text">PHANTASM</span>
           </Link>
 

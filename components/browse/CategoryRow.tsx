@@ -1,116 +1,38 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
 import Image from 'next/image';
-import { gridPosterUrl } from '@/components/vault/posterSrc';
-import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { Film, ChevronLeft, ChevronRight } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Film } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { SUBGENRE_HEX } from '@/lib/config';
-import type { Entry } from '@/lib/types';
+import type { HomeCard } from '@/lib/types';
 import PageHeader from '@/components/ui/PageHeader';
+import IntentLink from '@/components/ui/IntentLink';
+import { useNear } from '@/components/ui/useNear';
+import { RowArrows, rowFades, useRowScroll } from './useRowScroll';
+
+const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
 
 interface CategoryRowProps {
   label:   string;
-  entries: Entry[];
+  entries: HomeCard[];
   /** Curated rows get a full section header (Bebas title + Playfair accent) instead of the small label. */
   heading?:  { title: string; accent?: string; subtitle?: string };
-  /** Per-entry caption replacing the year line (keyed by entry id). */
-  captions?: Record<string, string>;
+  /** Below-the-fold rows: hold the space and draw the cards as you approach. */
+  lazy?:     boolean;
 }
 
-export default function CategoryRow({ label, entries, heading, captions }: CategoryRowProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-  const pathname = usePathname();
-
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStartX = useRef(0);
-  const dragStartScrollLeft = useRef(0);
-  const hasDragged = useRef(false);
-
-  const updateScrollState = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-
-  // ResizeObserver fires once on observe and again whenever the track resizes.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => updateScrollState());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [entries.length, updateScrollState]);
-
-  const scrollByAmount = (direction: 'left' | 'right') => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distance = el.clientWidth * 0.75;
-    el.scrollBy({
-      left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth',
-    });
-  };
-
-  // Mouse drag-to-scroll
-  const handleMouseDown = (e: React.MouseEvent) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setIsDragging(true);
-    hasDragged.current = false;
-    dragStartX.current = e.pageX - el.offsetLeft;
-    dragStartScrollLeft.current = el.scrollLeft;
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || !scrollRef.current) return;
-    e.preventDefault();
-    const el = scrollRef.current;
-    const x = e.pageX - el.offsetLeft;
-    const walk = (x - dragStartX.current) * 1.4;
-    if (Math.abs(walk) > 4) {
-      hasDragged.current = true;
-    }
-    el.scrollLeft = dragStartScrollLeft.current - walk;
-  };
-
-  const handleMouseUpOrLeave = () => {
-    setIsDragging(false);
-  };
+export default function CategoryRow({ label, entries, heading, lazy = false }: CategoryRowProps) {
+  const from = encodeURIComponent(usePathname());
+  const [nearRef, near] = useNear<HTMLElement>('700px', lazy);
+  const { ref: trackRef, trackProps, dragging, ...row } = useRowScroll(`${entries.length}${near}`);
 
   if (entries.length === 0) return null;
 
-  const nav = entries.length > 3 && (
-    <div className="category-nav-btns">
-      <button
-        type="button"
-        className="category-nav-btn"
-        onClick={() => scrollByAmount('left')}
-        disabled={!canScrollLeft}
-        aria-label={`Scroll ${label || 'row'} left`}
-      >
-        <ChevronLeft size={16} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        className="category-nav-btn"
-        onClick={() => scrollByAmount('right')}
-        disabled={!canScrollRight}
-        aria-label={`Scroll ${label || 'row'} right`}
-      >
-        <ChevronRight size={16} aria-hidden="true" />
-      </button>
-    </div>
-  );
+  const nav = entries.length > 3 && <RowArrows row={row} label={label || 'row'} />;
 
   return (
-    <section className="category-section">
+    <section className="category-section" ref={nearRef}>
       {heading ? (
         <div className="home-section-head">
           <PageHeader as="section" title={heading.title} accent={heading.accent} subtitle={heading.subtitle} actions={nav} />
@@ -126,86 +48,58 @@ export default function CategoryRow({ label, entries, heading, captions }: Categ
       )}
 
       {/* Carousel Wrapper with Dynamic Edge Gradient Masks */}
-      <div className={`category-carousel-wrapper${canScrollLeft ? ' has-left-fade' : ''}${canScrollRight ? ' has-right-fade' : ''}`}>
-        <div
-          className={`category-scroll-track${isDragging ? ' is-dragging' : ''}`}
-          ref={scrollRef}
-          onScroll={updateScrollState}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUpOrLeave}
-          onMouseLeave={handleMouseUpOrLeave}
-        >
-          {entries.map(entry => {
-            const { movie } = entry;
-            const img      = gridPosterUrl(movie.poster_url ?? null) ?? movie.backdrop_url ?? null;
-            const genreHex = SUBGENRE_HEX[entry.subgenre] ?? '#333333';
-
-            return (
-              <motion.div
-                key={entry.id}
-                className="stream-card"
-                whileHover={{ scale: 1.03, y: -4 }}
-                whileTap={{ scale: 0.98 }}
-                transition={{ type: 'spring', stiffness: 280, damping: 22 }}
-                onMouseEnter={() => router.prefetch(`/vault/${entry.id}?from=${encodeURIComponent(pathname)}`)}
-              >
-                <Link
-                  href={`/vault/${entry.id}?from=${encodeURIComponent(pathname)}`}
-                  className="stream-card-link"
-                  onClick={(e) => {
-                    if (hasDragged.current) {
-                      e.preventDefault();
-                      hasDragged.current = false;
-                    }
-                  }}
-                  draggable={false}
-                >
-                  <div className="stream-card-poster">
-                    {img ? (
-                      <Image
-                        src={img}
-                        alt=""
-                        fill
-                        className="stream-card-poster-img"
-                        sizes="(max-width: 640px) 33vw, 160px"
-                        placeholder="blur"
-                        blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg=="
-                        draggable={false}
-                      />
-                    ) : (
-                      <div
-                        className="category-card-fallback"
-                        style={{ background: `linear-gradient(160deg, #111 0%, ${genreHex}22 100%)` }}
-                      >
-                        <Film size={32} aria-hidden="true" />
-                      </div>
-                    )}
-
-                    <div className="stream-card-overlay" />
-
-                    {movie.media_type === 'tv' && <span className="category-card-series">Series</span>}
-
-                    {/* Vault score */}
-                    {entry.total !== null && entry.total > 0 && (
-                      <span className="movie-card-score" aria-label={`Score ${entry.total} out of 10`}>
-                        {entry.total}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="stream-card-title category-card-title">{movie.title}</p>
-                  {captions?.[entry.id] ? (
-                    <p className="stream-card-year category-card-meta">{captions[entry.id]}</p>
-                  ) : movie.year && (
-                    <p className="stream-card-year category-card-meta">
-                      {movie.year}{movie.runtime_min ? ` · ${movie.runtime_min} min` : ''}
-                    </p>
+      <div className={`category-carousel-wrapper${rowFades(row)}`}>
+        <div className={`category-scroll-track${dragging ? ' is-dragging' : ''}${near ? '' : ' is-reserved'}`} ref={trackRef} {...trackProps}>
+          {near && entries.map(film => (
+            <motion.div
+              key={film.id}
+              className="stream-card"
+              whileHover={{ scale: 1.03, y: -4 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+            >
+              <IntentLink href={`/vault/${film.id}?from=${from}`} className="stream-card-link" draggable={false}>
+                <div className="stream-card-poster">
+                  {film.poster ? (
+                    <Image
+                      src={film.poster}
+                      alt=""
+                      fill
+                      className="stream-card-poster-img"
+                      sizes="(max-width: 640px) 33vw, 160px"
+                      placeholder="blur"
+                      blurDataURL={BLUR}
+                      draggable={false}
+                    />
+                  ) : (
+                    <div
+                      className="category-card-fallback"
+                      style={{ background: `linear-gradient(160deg, #111 0%, ${SUBGENRE_HEX[film.subgenre] ?? '#333333'}22 100%)` }}
+                    >
+                      <Film size={32} aria-hidden="true" />
+                    </div>
                   )}
-                </Link>
-              </motion.div>
-            );
-          })}
+
+                  <div className="stream-card-overlay" />
+
+                  {film.tv && <span className="category-card-series">Series</span>}
+
+                  {film.total !== null && film.total > 0 && (
+                    <span className="movie-card-score" aria-label={`Score ${film.total} out of 10`}>
+                      {film.total}
+                    </span>
+                  )}
+                </div>
+
+                <p className="stream-card-title category-card-title">{film.title}</p>
+                {film.year && (
+                  <p className="stream-card-year category-card-meta">
+                    {film.year}{film.runtime ? ` · ${film.runtime} min` : ''}
+                  </p>
+                )}
+              </IntentLink>
+            </motion.div>
+          ))}
         </div>
       </div>
     </section>

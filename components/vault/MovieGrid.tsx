@@ -1,71 +1,92 @@
 'use client';
 
-import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Copy, Grid3x3, ListChecks } from 'lucide-react';
+import { Copy, LayoutGrid, LibraryBig, ListChecks } from 'lucide-react';
 import MovieCard from './MovieCard';
+import VaultShelf from './VaultShelf';
+import { parseVaultQuery, vaultQuery, withDividers, type VaultView } from './vaultQuery';
+import { VIEW_COOKIE } from './viewCookie';
 import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState } from './VaultFilters';
 import SubgenreDistributionBar from './SubgenreDistributionBar';
 import Toast from '@/components/ui/Toast';
 import { DialInspectorProvider } from '@/components/dial/DialInspector';
+import { returnPlace, savePlace, vaultHref } from '@/lib/vaultReturn';
 import type { VaultGridEntry } from '@/lib/types';
 
 interface MovieGridProps {
-  entries: VaultGridEntry[];
+  entries:   VaultGridEntry[];
+  /** The view this browser used last. */
+  savedView: VaultView;
 }
 
 // ── Progressive rendering ─────────────────────────────────────────────────────
 // The first batch is server-rendered; later batches mount as the sentinel nears the viewport,
-// so 276 films never hydrate, decode and lay out at once. 60 divides evenly into 2–5 columns.
+// so 276 films never hydrate, decode and lay out at once.
 const BATCH = 60;
+/** Spines are small: a screen of shelves holds more. */
+const SHELF_BATCH = 120;
 /** Cards in the first row get eager, high-priority posters. */
 const PRIORITY_COUNT = 5;
 
-// ── Grid density, persisted per browser ───────────────────────────────────────
-type Density = 'comfortable' | 'compact';
-const DENSITY_KEY = 'vault_grid_density';
-const DENSITY_EVENT = 'vault-density-change';
+/** Runs after paint-blocking work on the client, and is skipped on the server without a warning. */
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function readDensity(): Density {
-  try {
-    return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
-  } catch {
-    return 'comfortable';
-  }
-}
-function subscribeDensity(cb: () => void) {
-  window.addEventListener('storage', cb);
-  window.addEventListener(DENSITY_EVENT, cb);
-  return () => {
-    window.removeEventListener('storage', cb);
-    window.removeEventListener(DENSITY_EVENT, cb);
-  };
-}
-function writeDensity(d: Density) {
-  try { localStorage.setItem(DENSITY_KEY, d); } catch { /* storage blocked */ }
-  window.dispatchEvent(new Event(DENSITY_EVENT));
-}
+const noSubscribe = () => () => {};
 
-export default function MovieGrid({ entries }: MovieGridProps) {
+const VIEWS = [
+  { id: 'wall', label: 'Wall', Icon: LayoutGrid },
+  { id: 'shelf', label: 'Shelf', Icon: LibraryBig },
+] as const;
+
+export default function MovieGrid({ entries, savedView }: MovieGridProps) {
   const searchParams = useSearchParams();
-  const subgenreParam = searchParams.get('subgenre');
-  const tagParam = searchParams.get('tag');
+  const urlQuery = searchParams.toString();
+  const urlView = (q: string): VaultView | null => (new URLSearchParams(q).get('view') === 'shelf' ? 'shelf' : null);
 
-  const [filters, setFilters] = useState<VaultFilterState>(() => ({
-    ...DEFAULT_FILTERS,
-    genre: subgenreParam,
-    tag: tagParam,
-  }));
+  const [filters, setFilters] = useState<VaultFilterState>(() => parseVaultQuery(searchParams));
+  const [view, setView] = useState<VaultView>(() => urlView(urlQuery) ?? savedView);
+  const query = vaultQuery(filters, view);
 
-  // Follow ?subgenre= / ?tag= changes while mounted (adjust state during render — no effect).
-  const [seenParams, setSeenParams] = useState({ subgenreParam, tagParam });
-  if (seenParams.subgenreParam !== subgenreParam || seenParams.tagParam !== tagParam) {
-    setSeenParams({ subgenreParam, tagParam });
-    setFilters(f => ({ ...f, genre: subgenreParam, tag: tagParam }));
+  // The state leads and the URL follows. When the URL changes and we didn't write it (a link, the
+  // navbar), the state follows instead.
+  const [written, setWritten] = useState(urlQuery);
+  const [seenUrl, setSeenUrl] = useState(urlQuery);
+  if (seenUrl !== urlQuery) {
+    setSeenUrl(urlQuery);
+    if (urlQuery !== written) {
+      setFilters(parseVaultQuery(searchParams));
+      setView(v => urlView(urlQuery) ?? v);
+      setWritten(urlQuery);
+    }
   }
+  const writeUrl = useCallback((q: string) => {
+    setWritten(q);
+    window.history.replaceState(null, '', vaultHref(q));
+  }, []);
+  useEffect(() => {
+    if (query === written) return;
+    const id = setTimeout(() => writeUrl(query), 250);
+    return () => clearTimeout(id);
+  }, [query, written, writeUrl]);
 
-  const density = useSyncExternalStore(subscribeDensity, readDensity, () => 'comfortable' as Density);
+  const changeView = useCallback((next: VaultView) => {
+    document.cookie = `${VIEW_COOKIE}=${next}; path=/vault; max-age=31536000; samesite=lax`;
+    setView(next);
+  }, []);
+
+  // Coming back from a film: load as much of the list as before, then return to the same spot.
+  // Not on a full page load, where the first render has to match the server's.
+  const hydrating = useSyncExternalStore(noSubscribe, () => false, () => true);
+  const [place] = useState(() => (hydrating ? null : returnPlace(query)));
+  useBrowserLayoutEffect(() => {
+    if (!place) return;
+    const go = () => window.scrollTo({ top: place.y, behavior: 'instant' });
+    go();
+    const id = requestAnimationFrame(go);   // after the router's own scroll handling
+    return () => cancelAnimationFrame(id);
+  }, [place]);
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -86,7 +107,9 @@ export default function MovieGrid({ entries }: MovieGridProps) {
 
   // Incremental rendering: grow `limit` while the sentinel below the grid is near the viewport.
   // The observer is recreated after each batch so a still-visible sentinel fires again.
-  const [limit, setLimit] = useState(BATCH);
+  const batch = view === 'shelf' ? SHELF_BATCH : BATCH;
+  const [loaded, setLimit] = useState(() => place?.limit ?? BATCH);
+  const limit = Math.max(loaded, batch);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const hasMore = filtered.length > limit;
   useEffect(() => {
@@ -94,14 +117,23 @@ export default function MovieGrid({ entries }: MovieGridProps) {
     if (!el || !hasMore) return;
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting) startTransition(() => setLimit(l => l + BATCH));
+        if (e.isIntersecting) startTransition(() => setLimit(limit + batch));
       },
       { rootMargin: '0px 0px 1200px 0px' },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, limit]);
-  const visible = hasMore ? filtered.slice(0, limit) : filtered;
+  }, [hasMore, limit, batch]);
+
+  // Double-size Peak and faded Garbage only mean something next to other verdicts.
+  const wall = view === 'wall' && !deferredFilters.verdict;
+  const items = useMemo(() => {
+    const all = withDividers(filtered, deferredFilters.sort, wall);
+    if (filtered.length <= limit) return all;
+    let films = 0;
+    const end = all.findIndex(i => 'entry' in i && ++films > limit);
+    return all.slice(0, end);
+  }, [filtered, deferredFilters.sort, wall, limit]);
 
   // Sticky toolbar: only show the glass band once it is actually stuck under the navbar.
   const stickRef = useRef<HTMLDivElement>(null);
@@ -140,20 +172,24 @@ export default function MovieGrid({ entries }: MovieGridProps) {
     }
   }
 
-  const compact = density === 'compact';
-
   const toolbarActions = (
     <div className="vault-view-toggles">
-      <button
-        type="button"
-        className={`icon-btn vault-tool-btn${compact ? ' is-active' : ''}`}
-        onClick={() => writeDensity(compact ? 'comfortable' : 'compact')}
-        aria-pressed={compact}
-        aria-label="Compact grid"
-        data-tip="Compact grid"
-      >
-        <Grid3x3 size={16} aria-hidden="true" />
-      </button>
+      <div className="vault-view-switch" role="group" aria-label="View">
+        {VIEWS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`icon-btn vault-tool-btn${view === id ? ' is-active' : ''}`}
+            onClick={() => { if (id === 'shelf' && selectMode) toggleSelectMode(); changeView(id); }}
+            aria-pressed={view === id}
+            aria-label={label}
+            data-tip={label}
+          >
+            <Icon size={16} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      {view === 'wall' && (
       <button
         type="button"
         className={`icon-btn vault-tool-btn${selectMode ? ' is-active' : ''}`}
@@ -165,6 +201,7 @@ export default function MovieGrid({ entries }: MovieGridProps) {
       >
         <ListChecks size={16} aria-hidden="true" />
       </button>
+      )}
     </div>
   );
 
@@ -200,23 +237,45 @@ export default function MovieGrid({ entries }: MovieGridProps) {
         )
       ) : (
         <DialInspectorProvider>
-          <ul
-            className={`movie-grid vault-movie-grid${compact ? ' compact-grid' : ''}${selectMode ? ' is-selecting' : ''}`}
-            aria-label={`${filtered.length} films`}
+          {/* Note where we are as a film is opened, so Back can return here. */}
+          <div
+            onClickCapture={e => {
+              if (!(e.target as Element).closest('a[href^="/vault/"]')) return;
+              if (query !== written) writeUrl(query);
+              savePlace({ query, limit, y: window.scrollY });
+            }}
           >
-            {visible.map((entry, idx) => (
-              <MovieCard
-                key={entry.id}
-                entry={entry}
-                index={idx}
-                priority={idx < PRIORITY_COUNT}
-                selectMode={selectMode}
-                selected={selectMode && selectedIds.includes(entry.id)}
-                onToggleSelect={toggleSelect}
-                onSubgenreClick={filterBySubgenre}
-              />
-            ))}
-          </ul>
+            {view === 'shelf' ? <VaultShelf items={items} count={filtered.length} /> : (
+              <ul
+                className={`movie-grid vault-movie-grid${wall ? ' is-wall' : ''}${selectMode ? ' is-selecting' : ''}`}
+                aria-label={`${filtered.length} films`}
+              >
+                {items.map((item, idx) => ('divider' in item
+                  ? (
+                    <li key={item.divider.key} className="wall-divider">
+                      <span className="wall-divider-label">{item.divider.label}</span>
+                      <span className="wall-divider-sub">
+                        {item.divider.sub && <>{item.divider.sub}<br /></>}
+                        {item.divider.count} film{item.divider.count === 1 ? '' : 's'}
+                      </span>
+                    </li>
+                  )
+                  : (
+                    <MovieCard
+                      key={item.entry.id}
+                      entry={item.entry}
+                      index={idx}
+                      priority={idx <= PRIORITY_COUNT}
+                      selectMode={selectMode}
+                      selected={selectMode && selectedIds.includes(item.entry.id)}
+                      onToggleSelect={toggleSelect}
+                      onSubgenreClick={filterBySubgenre}
+                    />
+                  )
+                ))}
+              </ul>
+            )}
+          </div>
           {hasMore && <div ref={sentinelRef} className="vault-grid-sentinel" aria-hidden="true" />}
         </DialInspectorProvider>
       )}

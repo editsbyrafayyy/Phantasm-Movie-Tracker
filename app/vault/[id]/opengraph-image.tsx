@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { createServiceClient } from '@/lib/supabase/server';
 import { RECOMMEND_COLOR } from '@/lib/config';
 import { loadDisplayFont } from '@/lib/ogFont';
-import { visitorSvg } from '@/lib/visitor';
+import { ajarSvg } from '@/lib/ajar';
 import { dialSvg, scoresOf } from '@/lib/dial';
 
 export const alt = 'A film rated on Phantasm';
@@ -11,7 +11,7 @@ export const contentType = 'image/png';
 
 const OWNER = process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy';
 const svgUri = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
-const MARK = svgUri(visitorSvg({ cut: 'small', size: 80 }));
+const MARK = svgUri(ajarSvg({ cut: 'small', size: 80 }));
 
 interface Row {
   user_id: string;

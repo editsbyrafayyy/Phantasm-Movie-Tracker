@@ -6,7 +6,6 @@ import Image from 'next/image';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { Play, Trash2, ChevronLeft, ChevronRight, X, Check } from 'lucide-react';
 import { useAuth } from '@/components/layout/AuthProvider';
-import { createClient } from '@/lib/supabase/client';
 import type { HistoryEntry } from '@/lib/watchProgress';
 
 // The player (VideoPlayerClient) writes history to this browser's localStorage and
@@ -97,10 +96,12 @@ function useRatedIds(userId: string | null): Set<string> | null {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    createClient()
-      .from('entries')
-      .select('movie:movies(omdb_id, tmdb_id)')
-      .eq('user_id', userId)
+    // Loaded on demand: on the home page the server has already done this lookup.
+    import('@/lib/supabase/client')
+      .then(({ createClient }) => createClient()
+        .from('entries')
+        .select('movie:movies(omdb_id, tmdb_id)')
+        .eq('user_id', userId))
       .then(({ data }) => {
         if (cancelled) return;
         const ids = new Set<string>();

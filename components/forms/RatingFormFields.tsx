@@ -3,9 +3,10 @@
 import type { ReactNode } from 'react';
 import OmdbSearchInput from '@/components/forms/OmdbSearchInput';
 import ScoreField      from '@/components/ScoreField';
+import TurnDial        from '@/components/forms/TurnDial';
 import RecommendPills  from '@/components/RecommendPills';
 import BonusToggle     from '@/components/BonusToggle';
-import { SUBGENRES, SECONDARY_TAGS, SCORE_FIELDS } from '@/lib/config';
+import { SUBGENRES, SECONDARY_TAGS, SCORE_FIELDS, computeTotal } from '@/lib/config';
 import type { MovieFormData, OmdbSearchHit } from '@/lib/types';
 
 export type RatingForm = MovieFormData & { notes: string };
@@ -110,6 +111,14 @@ export default function RatingFormFields({
 
       <fieldset className="form-section form-fieldset">
         <legend className="form-label">Scores</legend>
+        <TurnDial
+          scores={SCORE_FIELDS.map(f => (form[f.key] === '' ? null : Number(form[f.key])))}
+          bonus={form.bonus === 1}
+          total={computeTotal(form)}
+          onScore={(i, v) => onField(SCORE_FIELDS[i].key, v)}
+          disabled={disabled}
+        />
+        <p className="turn-hint">Tap a category, then drag the ring. Or type exact scores below.</p>
         <div className="score-grid">
           {SCORE_FIELDS.map(f => (
             <ScoreField
@@ -154,12 +163,14 @@ interface FormSubmitBarProps {
   total:    number;
   loading:  boolean;
   label:    string;
+  /** A second way to save, shown beside the main button. */
+  next?:    { label: string; hint: string } | null;
   /** Optional extra control rendered above the bar (e.g. restore previous). */
   children?: ReactNode;
 }
 
 /** Sticky footer: running total + primary action, always in reach on phones. */
-export function FormSubmitBar({ total, loading, label, children }: FormSubmitBarProps) {
+export function FormSubmitBar({ total, loading, label, next, children }: FormSubmitBarProps) {
   const hasScore = total > 0;
   return (
     <div className="form-submit-bar">
@@ -175,7 +186,13 @@ export function FormSubmitBar({ total, loading, label, children }: FormSubmitBar
         <button type="submit" className="btn-primary form-submit-btn" disabled={loading}>
           {loading ? 'Saving…' : label}
         </button>
+        {next && (
+          <button type="submit" name="then" value="next" className="btn-secondary form-submit-btn" disabled={loading || !hasScore}>
+            {next.label}
+          </button>
+        )}
       </div>
+      {next && <p className="form-submit-hint">{next.hint}</p>}
     </div>
   );
 }

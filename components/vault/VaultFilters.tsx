@@ -31,7 +31,7 @@ export const DEFAULT_FILTERS: VaultFilterState = {
   decade: 'all', runtime: 'all', rating: 'all', sort: 'recent',
 };
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'recent',       label: 'Recently added' },
   { value: 'top',          label: 'Highest rated' },
   { value: 'worst',        label: 'Lowest rated' },
@@ -43,7 +43,7 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'za',           label: 'Title Z–A' },
 ];
 
-const DECADE_OPTIONS: { value: Exclude<DecadeBucket, 'all'>; label: string }[] = [
+export const DECADE_OPTIONS: { value: Exclude<DecadeBucket, 'all'>; label: string }[] = [
   { value: '2020s', label: '2020s' },
   { value: '2010s', label: '2010s' },
   { value: '2000s', label: '2000s' },
@@ -52,13 +52,13 @@ const DECADE_OPTIONS: { value: Exclude<DecadeBucket, 'all'>; label: string }[] =
   { value: 'pre1980', label: 'Pre-1980' },
 ];
 
-const RUNTIME_OPTIONS: { value: Exclude<RuntimeBucket, 'all'>; label: string }[] = [
+export const RUNTIME_OPTIONS: { value: Exclude<RuntimeBucket, 'all'>; label: string }[] = [
   { value: 'under90', label: 'Under 90 min' },
   { value: '90to120', label: '90–120 min' },
   { value: 'over120', label: 'Over 2 hours' },
 ];
 
-const RATING_OPTIONS: { value: Exclude<RatingBucket, 'all'>; label: string }[] = [
+export const RATING_OPTIONS: { value: Exclude<RatingBucket, 'all'>; label: string }[] = [
   { value: 'rated',   label: 'Scored' },
   { value: 'unrated', label: 'Not scored' },
 ];
@@ -84,8 +84,22 @@ function inRuntime(r: number, b: RuntimeBucket): boolean {
   return true;
 }
 
+/** Shelved like a video shop: "The Ring" goes under R. */
+export const shelfTitle = (title: string) => title.replace(/^(the|a|an)\s+(?=\S)/i, '');
 const byTitle = (a: VaultGridEntry, b: VaultGridEntry) =>
-  (a.movie.title ?? '').localeCompare(b.movie.title ?? '', undefined, { sensitivity: 'base' });
+  shelfTitle(a.movie.title ?? '').localeCompare(shelfTitle(b.movie.title ?? ''), undefined, { sensitivity: 'base' });
+
+/** Best to worst: scored films by score, then the rest by verdict. */
+const verdictRank = (e: VaultGridEntry) => {
+  const i = VERDICTS.indexOf(e.recommend as typeof VERDICTS[number]);
+  return i < 0 ? VERDICTS.length : i;
+};
+const isScored = (e: VaultGridEntry) => (e.total ?? 0) > 0;
+const byRating = (worstFirst: boolean) => (a: VaultGridEntry, b: VaultGridEntry) => {
+  if (isScored(a) !== isScored(b)) return isScored(a) ? -1 : 1;
+  const d = isScored(a) ? b.total! - a.total! : verdictRank(a) - verdictRank(b);
+  return worstFirst ? -d : d;
+};
 
 /** Pure filter + sort. `search` should already be deferred by the caller. */
 export function applyVaultFilters(entries: VaultGridEntry[], f: VaultFilterState): VaultGridEntry[] {
@@ -113,8 +127,8 @@ export function applyVaultFilters(entries: VaultGridEntry[], f: VaultFilterState
   switch (f.sort) {
     case 'az':           result.sort(byTitle); break;
     case 'za':           result.sort((a, b) => byTitle(b, a)); break;
-    case 'top':          result.sort((a, b) => (b.total ?? 0) - (a.total ?? 0)); break;
-    case 'worst':        result.sort((a, b) => (a.total ?? 0) - (b.total ?? 0)); break;
+    case 'top':          result.sort(byRating(false)); break;
+    case 'worst':        result.sort(byRating(true)); break;
     case 'year_desc':    result.sort((a, b) => (b.movie.year ?? 0) - (a.movie.year ?? 0)); break;
     case 'year_asc':     result.sort((a, b) => (a.movie.year ?? 0) - (b.movie.year ?? 0)); break;
     case 'runtime_desc': result.sort((a, b) => (b.movie.runtime_min ?? 0) - (a.movie.runtime_min ?? 0)); break;

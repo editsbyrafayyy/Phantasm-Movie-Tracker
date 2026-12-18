@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import type { FilmRef } from '@/lib/profileStats';
 import FilmThumb from './FilmThumb';
 
@@ -66,12 +66,12 @@ export default function TopTenRow({ films, series = [], voice = 'you' }: { films
       <ol className="pstat-top-row" key={kind}>
         {list.map((f, i) => (
           <li key={f.id}>
-            <Link href={`/vault/${f.id}`} className="pstat-top-item">
+            <IntentLink href={`/vault/${f.id}`} className="pstat-top-item">
               <FilmThumb src={f.poster} className="pstat-top-poster" />
               <span className="pstat-top-rank">{i + 1}</span>
               <span className="pstat-top-title">{f.title}</span>
               <span className="pstat-top-score">{f.total}</span>
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ol>

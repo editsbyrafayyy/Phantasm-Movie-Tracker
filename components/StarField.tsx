@@ -23,6 +23,25 @@ function generateStars(count: number): Star[] {
   }));
 }
 
+// Stars and grain hold still while the page scrolls: nobody can see them twinkle then,
+// and every frame they skip goes to the scroll instead.
+let scrolling = false;
+const scrollSubs = new Set<() => void>();
+let scrollEnd: ReturnType<typeof setTimeout> | undefined;
+function onScroll() {
+  if (!scrolling) { scrolling = true; scrollSubs.forEach(f => f()); }
+  clearTimeout(scrollEnd);
+  scrollEnd = setTimeout(() => { scrolling = false; scrollSubs.forEach(f => f()); }, 160);
+}
+function watchScroll(cb: () => void) {
+  if (scrollSubs.size === 0) window.addEventListener('scroll', onScroll, { passive: true });
+  scrollSubs.add(cb);
+  return () => {
+    scrollSubs.delete(cb);
+    if (scrollSubs.size === 0) window.removeEventListener('scroll', onScroll);
+  };
+}
+
 /** Player pages get no starfield or grain — the video should have the GPU to itself. */
 function isPlayerRoute(pathname: string) {
   if (pathname.startsWith('/stream/tmdb/')) return true;
@@ -98,7 +117,7 @@ function StarCanvas() {
     let lastPaint = 0;
     function frame(ts: number) {
       if (start === null) start = ts;
-      if (ts - lastPaint >= 32) {
+      if (!scrolling && ts - lastPaint >= 32) {
         lastPaint = ts;
         paint((ts - start) / 1000);
       }
@@ -142,14 +161,20 @@ function StarCanvas() {
   return <canvas ref={canvasRef} className="star-field" aria-hidden="true" />;
 }
 
+/** Film grain overlay (desktop only, styled in globals.css). */
+function Grain() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => watchScroll(() => ref.current?.classList.toggle('is-held', scrolling)), []);
+  return <div ref={ref} className="film-grain" aria-hidden="true" />;
+}
+
 export default function StarField() {
   const pathname = usePathname();
   if (isPlayerRoute(pathname)) return null;
   return (
     <>
       <StarCanvas />
-      {/* Film grain overlay (desktop only, styled in globals.css) */}
-      <div className="film-grain" aria-hidden="true" />
+      <Grain />
     </>
   );
 }

@@ -2,17 +2,18 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createServerSupabaseClient, createServiceClient } from '@/lib/supabase/server';
-import { getMovieFranchise } from '@/lib/config';
+import { getOwnerEntries } from '@/lib/data';
+import { relatedFilms } from '@/lib/related';
 import MovieDetailV3 from '@/components/vault/MovieDetailV3';
 import { scoresOf } from '@/lib/dial';
-import type { Entry, RelatedEntry } from '@/lib/types';
+import type { Entry } from '@/lib/types';
 
 type Props = { params: Promise<{ id: string }> };
 
 const ENTRY_SELECT = '*, movie:movies (*)';
-const RELATED_SELECT = 'id, total, subgenre, movie:movies (id, title, year, poster_url, backdrop_url)';
-
-type RelatedRow = RelatedEntry & { subgenre: string };
+const RELATED_SELECT =
+  'id, total, subgenre, secondary_tag, recommend, '
+  + 'movie:movies (title, year, director, runtime_min, media_type, omdb_id, tmdb_id, poster_url, backdrop_url, cast_list)';
 
 /**
  * Entry lookup by entry id, shared by generateMetadata and the page (deduped per request).
@@ -74,13 +75,15 @@ export default async function VaultEntryPage({ params }: Props) {
   const isOwnerEntry = !!ownerId && entry.user_id === ownerId;
   if (!isOwnerEntry && !isEntryOwner) notFound();
 
-  // One slim query for the vault this entry belongs to; similar + franchise are derived here
-  // so only ~a dozen small rows are sent to the client.
-  const { data: relatedData } = await supabase
-    .from('entries')
-    .select(RELATED_SELECT)
-    .eq('user_id', entry.user_id);
-  const related = ((relatedData ?? []) as unknown as RelatedRow[]).filter(r => r.movie);
+  // The rest of the vault this entry belongs to. Compared here, so only the results are sent.
+  let vault: Entry[];
+  if (isOwnerEntry) {
+    vault = await getOwnerEntries();
+  } else {
+    const { data } = await supabase.from('entries').select(RELATED_SELECT).eq('user_id', entry.user_id);
+    vault = (data ?? []) as unknown as Entry[];
+  }
+  const related = relatedFilms(entry, vault);
 
   // A member viewing the owner's film: link their own rating if they've logged it.
   let viewerEntry: { id: string; total: number | null; scores: (number | null)[] | null } | null = null;
@@ -94,27 +97,11 @@ export default async function VaultEntryPage({ params }: Props) {
     viewerEntry = data ? { id: data.id, total: data.total, scores: scoresOf(data) } : null;
   }
 
-  const current = entry;
-  const currentTotal = current.total ?? 0;
-
-  const franchiseName = getMovieFranchise(current.movie?.title ?? '');
-  const inFranchise = (r: RelatedRow) => !!franchiseName && getMovieFranchise(r.movie.title ?? '') === franchiseName;
-  const franchiseEntries: RelatedEntry[] = franchiseName
-    ? related.filter(inFranchise).map(({ id: rid, total, movie }) => ({ id: rid, total, movie }))
-    : [];
-
-  // Similar: same subgenre, closest score — franchise siblings already have their own track.
-  const similar: RelatedEntry[] = related
-    .filter(r => r.id !== current.id && r.subgenre === current.subgenre && !inFranchise(r))
-    .sort((a, b) => Math.abs((a.total ?? 0) - currentTotal) - Math.abs((b.total ?? 0) - currentTotal))
-    .slice(0, 10)
-    .map(({ id: rid, total, movie }) => ({ id: rid, total, movie }));
-
   return (
     <MovieDetailV3
       entry={entry}
-      similar={similar}
-      franchiseEntries={franchiseEntries}
+      related={related}
+      searchable={isEntryOwner || !user}
       isOwner={isEntryOwner}
       isSiteOwner={isSiteOwner}
       canStream={!!user}

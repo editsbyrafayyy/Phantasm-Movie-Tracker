@@ -6,12 +6,12 @@ import Link  from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Play, RotateCcw, Film } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
-import type { Entry } from '@/lib/types';
+import type { HomeCard } from '@/lib/types';
 import { SUBGENRES } from '@/lib/config';
 import { Planchette } from '@/components/ui/HorrorIcons';
 
 interface RouletteModalProps {
-  entries:   Entry[];
+  entries:   HomeCard[];
   canStream: boolean;
   onClose:   () => void;
 }
@@ -38,24 +38,24 @@ const RUNTIME_RANGES: Record<RuntimeFilter, [number, number] | null> = {
 };
 
 function filterEntries(
-  entries: Entry[],
+  entries: HomeCard[],
   subgenre: string,
   decade: DecadeFilter,
   runtime: RuntimeFilter,
   recommend: string,
   unwatchedOnly: boolean,
-): Entry[] {
+): HomeCard[] {
   return entries.filter(e => {
     if (unwatchedOnly && (e.total !== null && e.total > 0)) return false;
     if (subgenre !== 'Any' && e.subgenre !== subgenre) return false;
     if (recommend !== 'Any' && e.recommend !== recommend) return false;
     const dRange = DECADE_RANGES[decade];
-    if (dRange && e.movie.year) {
-      if (e.movie.year < dRange[0] || e.movie.year > dRange[1]) return false;
+    if (dRange && e.year) {
+      if (e.year < dRange[0] || e.year > dRange[1]) return false;
     }
     const rRange = RUNTIME_RANGES[runtime];
-    if (rRange && e.movie.runtime_min) {
-      if (e.movie.runtime_min < rRange[0] || e.movie.runtime_min > rRange[1]) return false;
+    if (rRange && e.runtime) {
+      if (e.runtime < rRange[0] || e.runtime > rRange[1]) return false;
     }
     return true;
   });
@@ -69,9 +69,9 @@ export default function RouletteModal({ entries, canStream, onClose }: RouletteM
   const [unwatchedOnly, setUnwatchedOnly] = useState<boolean>(false);
 
   const [spinning, setSpinning]   = useState(false);
-  const [result,   setResult]     = useState<Entry | null>(null);
+  const [result,   setResult]     = useState<HomeCard | null>(null);
   // Posters flashed during the spin — picked in the click handler, not during render.
-  const [glitchFrames, setGlitchFrames] = useState<Entry[] | null>(null);
+  const [glitchFrames, setGlitchFrames] = useState<HomeCard[] | null>(null);
   const spinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleId = useId();
 
@@ -221,8 +221,8 @@ export default function RouletteModal({ entries, canStream, onClose }: RouletteM
                 >
                   {glitchFrames?.map((fake, i) => (
                     <div key={i} className="roulette-glitch-frame">
-                      {fake.movie.poster_url && (
-                        <Image src={fake.movie.poster_url} alt="" fill style={{ objectFit: 'cover' }} sizes="140px" />
+                      {fake.poster && (
+                        <Image src={fake.poster} alt="" fill style={{ objectFit: 'cover' }} sizes="140px" />
                       )}
                     </div>
                   ))}
@@ -238,10 +238,10 @@ export default function RouletteModal({ entries, canStream, onClose }: RouletteM
                   transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <div className="roulette-result-poster">
-                    {result.movie.poster_url ? (
+                    {result.poster ? (
                       <Image
-                        src={result.movie.poster_url}
-                        alt={result.movie.title}
+                        src={result.poster}
+                        alt={result.title}
                         fill
                         style={{ objectFit: 'cover' }}
                         sizes="140px"
@@ -251,10 +251,10 @@ export default function RouletteModal({ entries, canStream, onClose }: RouletteM
                     )}
                   </div>
                   <div className="roulette-result-info">
-                    <h3 className="roulette-result-title">{result.movie.title}</h3>
+                    <h3 className="roulette-result-title">{result.title}</h3>
                     <div className="roulette-result-meta">
-                      {result.movie.year && <span>{result.movie.year}</span>}
-                      {result.movie.runtime_min && <span>{result.movie.runtime_min} min</span>}
+                      {result.year && <span>{result.year}</span>}
+                      {result.runtime && <span>{result.runtime} min</span>}
                       {result.subgenre && <span>{result.subgenre}</span>}
                     </div>
                     <div className="roulette-result-score">
@@ -267,9 +267,9 @@ export default function RouletteModal({ entries, canStream, onClose }: RouletteM
                       )}
                     </div>
                     <div className="roulette-result-actions">
-                      {canStream && (result.movie.omdb_id || result.movie.tmdb_id) && (
+                      {canStream && result.streamId && (
                         <Link
-                          href={`/stream/${result.movie.omdb_id || result.movie.tmdb_id}`}
+                          href={`/stream/${result.streamId}`}
                           className="roulette-btn-watch"
                           onClick={onClose}
                         >

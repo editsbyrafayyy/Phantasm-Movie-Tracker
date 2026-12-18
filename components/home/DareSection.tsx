@@ -1,4 +1,5 @@
 import PageHeader from '@/components/ui/PageHeader';
+import DareFold from './DareFold';
 import DareBox, { type TopDare } from './DareBox';
 import { createServiceClient } from '@/lib/supabase/server';
 
@@ -18,7 +19,7 @@ export default async function DareSection() {
 
   return (
     <section className="dare-section" aria-label="Recommend me something">
-      <div className="dare-panel">
+      <DareFold>
         <PageHeader
           as="section"
           eyebrow="Suggestions"
@@ -28,7 +29,7 @@ export default async function DareSection() {
           className="dare-header"
         />
         <DareBox top={top} />
-      </div>
+      </DareFold>
     </section>
   );
 }

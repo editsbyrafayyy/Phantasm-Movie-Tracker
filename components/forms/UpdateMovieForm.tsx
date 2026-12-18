@@ -52,7 +52,7 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
   const [matchedTitle, setMatchedTitle] = useState('');
   const [prevTotal,  setPrevTotal]  = useState<number | null>(null);
   const [prevScores, setPrevScores] = useState<ScoreSnapshot | null>(null);
-  const [myEntries,  setMyEntries]  = useState<Pick<Entry, 'id' | 'subgenre' | 'total'>[]>([]);
+  const [myEntries,  setMyEntries]  = useState<Pick<Entry, 'id' | 'subgenre' | 'total' | 'movie'>[]>([]);
   const [loading,    setLoading]    = useState(false);
   const [showReveal, setShowReveal] = useState(false);
   const [toast,      setToast]      = useState<{ message: string; type: ToastType } | null>(null);
@@ -98,10 +98,10 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
     return () => controller.abort();
   }, [entryId]);
 
-  // The current user's own entries — for the "your average" hint
+  // The current user's own entries: for the "your average" hint and the next film to score
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/movies', { signal: controller.signal })
+    fetch('/api/movies', { signal: controller.signal, cache: 'no-cache' })
       .then(r => (r.ok ? r.json() : []))
       .then((data: unknown) => {
         if (Array.isArray(data)) setMyEntries(data as Entry[]);
@@ -120,6 +120,13 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
     const sum = matches.reduce((acc, e) => acc + (e.total ?? 0), 0);
     return { avg: Math.round((sum / matches.length) * 10) / 10, count: matches.length };
   }, [myEntries, subgenre, entryId]);
+
+  // Working through films logged without a score: the next one down the vault, wrapping at the end.
+  const backlog = useMemo(() => {
+    const at = myEntries.findIndex(e => e.id === entryId);
+    const rest = [...myEntries.slice(at + 1), ...myEntries.slice(0, Math.max(at, 0))].filter(e => !e.total && e.movie);
+    return rest.length && !prevTotal ? { next: rest[0], left: rest.length } : null;
+  }, [myEntries, entryId, prevTotal]);
 
   function setField<K extends keyof RatingForm>(key: K, value: RatingForm[K]) {
     setForm(prev => (prev ? { ...prev, [key]: value } : prev));
@@ -145,6 +152,8 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const next = submitter?.value === 'next' ? backlog?.next : null;
     const newErrors = validateRatingForm(form);
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
@@ -171,7 +180,8 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
       }
 
       writeDraft(entryId, '');
-      if (computeTotal(form) > 0) setShowReveal(true);
+      if (next) router.push(`/update?id=${next.id}`);
+      else if (computeTotal(form) > 0) setShowReveal(true);
       else router.push(`/vault/${entryId}`);
     } catch {
       setToast({ message: 'Network error. Try again.', type: 'error' });
@@ -203,7 +213,7 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
   }
 
   const total = computeTotal(form);
-  const canRestore = prevScores !== null && prevTotal !== null && total !== prevTotal;
+  const canRestore = prevScores !== null && !!prevTotal && total !== prevTotal;
 
   return (
     <form onSubmit={handleSubmit} className="movie-form" noValidate>
@@ -222,7 +232,15 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
         )}
       />
 
-      <FormSubmitBar total={total} loading={loading} label="Save changes">
+      <FormSubmitBar
+        total={total}
+        loading={loading}
+        label={backlog ? 'Save' : 'Save changes'}
+        next={backlog && {
+          label: 'Save, score next',
+          hint: `Next: ${backlog.next.movie.title}. ${backlog.left} film${backlog.left === 1 ? '' : 's'} left without a score.`,
+        }}
+      >
         {canRestore && (
           <button
             type="button"

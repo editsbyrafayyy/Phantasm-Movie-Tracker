@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { getOwnerEntries } from '@/lib/data';
 import { loadDisplayFont } from '@/lib/ogFont';
-import { visitorSvg } from '@/lib/visitor';
+import { ajarSvg } from '@/lib/ajar';
 
 export const alt = 'Phantasm — a horror film vault';
 export const size = { width: 1200, height: 630 };
@@ -9,7 +9,7 @@ export const contentType = 'image/png';
 export const revalidate = 3600;
 
 const OWNER = process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy';
-const MARK = `data:image/svg+xml;base64,${Buffer.from(visitorSvg({ cut: 'small', size: 80 })).toString('base64')}`;
+const MARK = `data:image/svg+xml;base64,${Buffer.from(ajarSvg({ cut: 'small', size: 80 })).toString('base64')}`;
 
 /** Site share card: the vault's name, size, and a strip of its best-rated posters. */
 export default async function Image() {

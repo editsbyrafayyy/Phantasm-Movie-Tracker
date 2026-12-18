@@ -4,16 +4,17 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Toast, { type ToastType } from '@/components/ui/Toast';
-import FranchiseTrack from '@/components/vault/FranchiseTrack';
 import ListManagerModal from '@/components/vault/ListManagerModal';
 import DetailHero from '@/components/vault/detail/DetailHero';
 import DetailActions from '@/components/vault/detail/DetailActions';
 import EntryTags from '@/components/vault/detail/EntryTags';
 import CastRow from '@/components/vault/detail/CastRow';
-import SimilarRow from '@/components/vault/detail/SimilarRow';
+import BoxSet from '@/components/vault/detail/BoxSet';
+import TapeRail from '@/components/ui/TapeRail';
 import DetailSidebar from '@/components/vault/detail/DetailSidebar';
 import { extractDominantColor } from '@/lib/posterColor';
-import type { Entry, RelatedEntry } from '@/lib/types';
+import type { RelatedFilms } from '@/lib/related';
+import type { Entry } from '@/lib/types';
 
 /** Lift near-black poster colours so the ambient glow is still visible. */
 function boostColor(rgb: string | null): string {
@@ -26,10 +27,10 @@ function boostColor(rgb: string | null): string {
 
 interface MovieDetailV3Props {
   entry:            Entry;
-  /** Same-subgenre entries, closest score first (server-computed). */
-  similar:          RelatedEntry[];
-  /** Entries in the same franchise, including this one (server-computed). */
-  franchiseEntries: RelatedEntry[];
+  /** Similar films, the franchise box set, shared cast and where the verdict sits (server-computed). */
+  related:          RelatedFilms;
+  /** /vault shows the vault this film belongs to, so names can link to a search of it. */
+  searchable:       boolean;
   isOwner:          boolean;
   isSiteOwner?:     boolean;
   canStream:        boolean;
@@ -39,7 +40,7 @@ interface MovieDetailV3Props {
 
 type ToastState = { message: string; type: ToastType; onUndo?: () => void } | null;
 
-export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwner, isSiteOwner = false, canStream, viewerEntry = null }: MovieDetailV3Props) {
+export default function MovieDetailV3({ entry, related, searchable, isOwner, isSiteOwner = false, canStream, viewerEntry = null }: MovieDetailV3Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const from = searchParams.get('from') || '/vault';
@@ -143,6 +144,17 @@ export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwne
     void copyText(`${window.location.origin}/vault/${entry.id}`, 'Link copied', 'Could not copy link');
   }
 
+  /** The phone's share sheet where there is one, otherwise copy the link. */
+  async function share() {
+    const url = `${window.location.origin}/vault/${entry.id}`;
+    if (!navigator.share || !window.matchMedia('(hover: none)').matches) return copyLink();
+    try {
+      await navigator.share({ title: `${title} on Phantasm`, url });
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') copyLink();   // closing the sheet isn't a failure
+    }
+  }
+
   async function handleDelete() {
     setDeleting(true);
     setToast({ message: 'Removing…', type: 'loading' });
@@ -170,6 +182,7 @@ export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwne
       <DetailHero
         entry={entry}
         backHref={from}
+        byDirector={searchable ? related.byDirector : 0}
         backLabel={from === '/vault' ? 'Back to vault' : 'Back'}
         actions={
           <DetailActions
@@ -184,6 +197,7 @@ export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwne
             onSaveToStack={() => setStackOpen(true)}
             onCopySummary={copySummary}
             onCopyLink={copyLink}
+            onShare={share}
             onDelete={() => setConfirming(true)}
           />
         }
@@ -191,14 +205,14 @@ export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwne
 
       <div className="vdetail-body">
         <div className="vdetail-top">
-          {movie.plot && <p className="vdetail-plot">{movie.plot}</p>}
-
           {entry.notes && (
             <figure className="vdetail-note">
               <blockquote className="vdetail-note-text">{entry.notes}</blockquote>
               <figcaption className="vdetail-note-label">Personal note</figcaption>
             </figure>
           )}
+
+          {movie.plot && <p className="vdetail-plot">{movie.plot}</p>}
 
           <EntryTags
             entryId={entry.id}
@@ -208,20 +222,29 @@ export default function MovieDetailV3({ entry, similar, franchiseEntries, isOwne
           />
         </div>
 
-        <DetailSidebar entry={entry} compare={viewerEntry?.scores ?? null} />
+        <DetailSidebar entry={entry} context={related.context} mine={isOwner} compare={viewerEntry?.scores ?? null} />
 
         <div className="vdetail-rest">
-          <FranchiseTrack currentId={entry.id} currentTitle={title} entries={franchiseEntries} />
-          <CastRow cast={movie.cast_list} />
-          <SimilarRow entries={similar} />
+          {related.franchise && <BoxSet {...related.franchise} currentId={entry.id} />}
+          <CastRow cast={movie.cast_list} elsewhere={searchable ? related.elsewhere : undefined} />
+          {related.similar.length > 0 && (
+            <TapeRail
+              className="vdetail-section"
+              films={related.similar}
+              label="similar films"
+              heading={<h2 className="vdetail-h2">More like this</h2>}
+            />
+          )}
         </div>
       </div>
 
       {isOwner && confirming && (
         <ConfirmDialog
-          title="Remove entry?"
+          title="Bury this one?"
           body={`This permanently deletes your rating for "${title}". This cannot be undone.`}
-          confirmLabel={deleting ? 'Removing…' : 'Remove'}
+          confirmLabel={deleting ? 'Burying…' : 'Hold to bury'}
+          hold
+          busy={deleting}
           onConfirm={handleDelete}
           onCancel={() => { if (!deleting) setConfirming(false); }}
         />

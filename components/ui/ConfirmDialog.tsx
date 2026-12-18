@@ -1,11 +1,15 @@
 'use client';
 
 import Modal from '@/components/ui/Modal';
+import HoldButton from '@/components/ui/HoldButton';
 
 interface ConfirmDialogProps {
   title:     string;
   body:      string;
   confirmLabel?: string;
+  /** For deletes that can't be undone: the button has to be held down. */
+  hold?:     boolean;
+  busy?:     boolean;
   onConfirm: () => void;
   onCancel:  () => void;
 }
@@ -15,6 +19,8 @@ export default function ConfirmDialog({
   title,
   body,
   confirmLabel = 'Confirm',
+  hold = false,
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -25,9 +31,13 @@ export default function ConfirmDialog({
         <button type="button" className="btn-secondary" onClick={onCancel} data-autofocus>
           Cancel
         </button>
-        <button type="button" className="btn-danger" onClick={onConfirm}>
-          {confirmLabel}
-        </button>
+        {hold ? (
+          <HoldButton label={confirmLabel} onDone={onConfirm} disabled={busy} />
+        ) : (
+          <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
+            {confirmLabel}
+          </button>
+        )}
       </div>
     </Modal>
   );

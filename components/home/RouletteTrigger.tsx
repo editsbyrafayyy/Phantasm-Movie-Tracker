@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-import type { Entry } from '@/lib/types';
+import type { HomeCard } from '@/lib/types';
 import { Planchette } from '@/components/ui/HorrorIcons';
 
 // Lazy-load the modal so it doesn't affect initial page load
 const RouletteModal = dynamic(() => import('./RouletteModal'), { ssr: false });
 
 interface RouletteTriggerProps {
-  entries:   Entry[];
+  entries:   HomeCard[];
   canStream: boolean;
 }
 

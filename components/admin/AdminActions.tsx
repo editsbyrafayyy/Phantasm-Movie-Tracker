@@ -91,7 +91,8 @@ export default function AdminActions({ orphanCount }: { orphanCount: number }) {
         <ConfirmDialog
           title="Remove unused films?"
           body={`This permanently deletes ${orphanCount} film${orphanCount === 1 ? '' : 's'} from the catalog. Nobody's ratings, lists or Watch Later are affected.`}
-          confirmLabel="Remove"
+          confirmLabel="Hold to bury"
+          hold
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);

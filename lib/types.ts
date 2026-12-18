@@ -70,17 +70,36 @@ export interface VaultGridEntry {
   };
 }
 
-/** A related entry shown on the detail page (similar films, franchise track). */
-export interface RelatedEntry {
-  id:    string;
-  total: number | null;
-  movie: {
-    id:           string;
-    title:        string;
-    year:         number | null;
-    poster_url:   string | null;
-    backdrop_url: string | null;
-  };
+/** One film on the home page. Everything a row, a tape, a headstone or the roulette shows, and nothing else. */
+export interface HomeCard {
+  id:        string;
+  title:     string;
+  year:      number | null;
+  runtime:   number | null;
+  /** Already sized for a card (see gridPosterUrl). */
+  poster:    string | null;
+  subgenre:  string;
+  recommend: Recommend | null;
+  total:     number | null;
+  /** IMDb id, or the TMDB id when there isn't one — what /stream/<id> takes. */
+  streamId:  string | null;
+  tv?:       true;
+}
+
+/** A home search hit: the card plus the two extra lines only search results show. */
+export interface HomeSearchHit extends HomeCard {
+  director: string | null;
+  notes:    string | null;
+}
+
+/** One film in the home hero. */
+export interface HeroSlide extends HomeCard {
+  director: string | null;
+  backdrop: string;
+  /** The poster at full-width phone size, for the door on phones. */
+  portrait: string | null;
+  scores:   (number | null)[] | null;
+  bonus:    boolean;
 }
 
 // ── Form data (Add / Update forms) ───────────────────────────────────────────

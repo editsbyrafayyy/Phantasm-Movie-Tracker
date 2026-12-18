@@ -10,7 +10,6 @@ export default function Loading() {
     <div className="browse-page home-page" aria-busy="true" aria-label="Loading">
       <div className="hero-carousel">
         <div className="hero-placeholder">
-          <div className="skeleton hero-placeholder-poster" />
           <div className="hero-content">
             <div className="skeleton home-skel-eyebrow" />
             <div className="skeleton home-skel-title" />

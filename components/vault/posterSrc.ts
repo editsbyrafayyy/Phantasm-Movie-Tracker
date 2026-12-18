@@ -18,3 +18,10 @@ export function gridPosterUrl(url: string | null): string | null {
   }
   return url;
 }
+
+/** The same poster, sharp enough to fill a phone's width. */
+export function phonePosterUrl(url: string | null): string | null {
+  return url
+    ?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)(?:w\d+|original)\//, '$1w780/')
+    .replace(/\._V1_[^/]*\.(jpg|png)$/, '._V1_SX780.$1') ?? null;
+}

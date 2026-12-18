@@ -2,12 +2,10 @@
 
 import { memo } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
 import { Check, Film } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { SUBGENRE_HEX } from '@/lib/config';
-import { staggerEnter, cardSpring } from '@/lib/motion';
 import type { VaultGridEntry } from '@/lib/types';
 import { useAuth } from '@/components/layout/AuthProvider';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
@@ -16,9 +14,12 @@ import { useDialInspector } from '@/components/dial/DialInspector';
 import { VERDICT_LABEL, VERDICT_SHORT, verdictColor } from './verdict';
 import { formatRuntime } from './format';
 
+/** Cards on the first screen rise into place; later ones are just there. */
+const RISING = 20;
+
 interface MovieCardProps {
   entry:            VaultGridEntry;
-  /** Position in the rendered list — drives the first-screen stagger and image priority. */
+  /** Position in the rendered list — drives the first-screen stagger. */
   index:            number;
   /** Eager-load + high fetch priority (first row only). */
   priority?:        boolean;
@@ -41,7 +42,8 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
   const imgSrc   = movie.poster_url ?? movie.backdrop_url ?? null;
   const genreHex = SUBGENRE_HEX[subgenre] ?? '#333333';
   const hasScore = total !== null && total > 0;
-  const metaText = [year, formatRuntime(movie.runtime_min)].filter(Boolean).join(' · ');
+  const runtime  = formatRuntime(movie.runtime_min);
+  const metaText = [year, runtime].filter(Boolean).join(' · ');
   const recColor = verdictColor(recommend);
   const recLabel = recommend ? VERDICT_LABEL[recommend] : null;
 
@@ -76,8 +78,6 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
         </div>
       )}
 
-      <div className="movie-card-overlay" aria-hidden="true" />
-
       {hasScore && (
         <span
           className={`movie-card-score${entry.scores ? ' has-dial' : ''}`}
@@ -108,32 +108,31 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
         </span>
       )}
 
-      <div className="movie-card-bottom">
-        <p className="movie-card-title">{title}</p>
-        <div className="movie-card-meta">
-          {metaText && <span className="movie-card-year">{metaText}</span>}
+    </div>
+  );
+
+  const face = (
+    <>
+      {poster}
+      <span className="movie-card-caption">
+        <span className="movie-card-title">{title}</span>
+        <span className="movie-card-meta">
+          {metaText && <span className="movie-card-year">{year}{runtime && <span className="movie-card-runtime">{year ? ' · ' : ''}{runtime}</span>}</span>}
           {recommend && recColor && (
-            <span
-              className="movie-card-verdict"
-              style={{ '--verdict': recColor } as React.CSSProperties}
-              title={`Verdict: ${recLabel}`}
-              aria-hidden="true"
-            >
+            <span className="movie-card-verdict" style={{ '--verdict': recColor } as React.CSSProperties}>
               <span className="vault-dot" />
               {VERDICT_SHORT[recommend]}
             </span>
           )}
-        </div>
-      </div>
-    </div>
+        </span>
+      </span>
+    </>
   );
 
   return (
-    <motion.li
-      className={`movie-card-item${selected ? ' is-selected' : ''}`}
-      {...staggerEnter(index)}
-      whileHover={cardSpring.whileHover}
-      whileTap={cardSpring.whileTap}
+    <li
+      className={`movie-card-item${recommend ? ` is-${recommend.toLowerCase()}` : ''}${selected ? ' is-selected' : ''}${index < RISING ? ' is-rising' : ''}`}
+      style={index < RISING ? { '--i': index } as React.CSSProperties : undefined}
     >
       {selectMode ? (
         <button
@@ -143,16 +142,16 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
           aria-label={`Select ${accessibleName}`}
           onClick={() => onToggleSelect?.(entry.id)}
         >
-          {poster}
+          {face}
         </button>
       ) : (
-        <Link
+        <IntentLink
           href={`/vault/${entry.id}?from=${encodeURIComponent(pathname)}`}
           className="movie-card"
           aria-label={accessibleName}
         >
-          {poster}
-        </Link>
+          {face}
+        </IntentLink>
       )}
 
       {/* Overlay controls are siblings of the link — never nested inside it. */}
@@ -178,7 +177,7 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
           {subgenre.replace(' Horror', '').replace(' (Non-Horror)', '')}
         </button>
       )}
-    </motion.li>
+    </li>
   );
 }
 

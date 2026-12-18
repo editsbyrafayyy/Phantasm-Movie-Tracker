@@ -40,15 +40,15 @@ export const metadata: Metadata = {
   // ?v= busts the day-long cache on these files (next.config.ts) after an icon change.
   icons: {
     icon: [
-      { url: '/icon.svg?v=3', type: 'image/svg+xml' },
-      { url: '/favicon-32x32.png?v=3', sizes: '32x32', type: 'image/png' },
-      { url: '/favicon-16x16.png?v=3', sizes: '16x16', type: 'image/png' },
+      { url: '/icon.svg?v=4', type: 'image/svg+xml' },
+      { url: '/favicon-32x32.png?v=4', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png?v=4', sizes: '16x16', type: 'image/png' },
     ],
     apple: [
-      { url: '/apple-touch-icon.png?v=3', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon.png?v=4', sizes: '180x180', type: 'image/png' },
     ],
   },
-  manifest: '/site.webmanifest?v=3',
+  manifest: '/site.webmanifest?v=4',
 };
 
 export const viewport: Viewport = {
@@ -59,8 +59,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${bebasNeue.variable} ${playfairDisplay.variable}`} suppressHydrationWarning style={{ background: '#080808' }}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${bebasNeue.variable} ${playfairDisplay.variable}`} suppressHydrationWarning style={{ background: '#080808' }}>
       <head>
+        {/* Posters and backdrops. The hero image is fetched with CORS, so it needs its own connection. */}
+        <link rel="preconnect" href="https://image.tmdb.org" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://m.media-amazon.com" />
         {/* PWA / mobile theme — prevents white flash and colours OS chrome */}
         <meta name="theme-color" content="#080808" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808" />

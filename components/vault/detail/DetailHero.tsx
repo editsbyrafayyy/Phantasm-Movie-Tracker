@@ -1,14 +1,17 @@
 'use client';
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Star } from 'lucide-react';
-import { backdropZoom, fadeUp } from '@/lib/motion';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
+import ScoreDial from '@/components/dial/ScoreDial';
+import { scoresOf } from '@/lib/dial';
+import { markReturn, readPlace, vaultHref } from '@/lib/vaultReturn';
 import { SUBGENRE_HEX } from '@/lib/config';
 import type { Entry } from '@/lib/types';
-import { VERDICT_LABEL, verdictColor } from '../verdict';
+import { VERDICT_LABEL, VERDICT_STAMP, verdictColor } from '../verdict';
+import Doors, { openDoors } from './Doors';
 import { formatRuntime } from '../format';
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
@@ -17,28 +20,49 @@ interface DetailHeroProps {
   entry:     Entry;
   backHref:  string;
   backLabel: string;
+  /** Other films in the vault by this director; 0 when there's nothing to link to. */
+  byDirector: number;
   /** Action buttons rendered under the score row. */
   actions:   ReactNode;
 }
 
-/** Full-bleed backdrop with title, meta, subgenre + tags, score + verdict and the action row. */
-export default function DetailHero({ entry, backHref, backLabel, actions }: DetailHeroProps) {
+/** The film's room: doors part over the backdrop, then title, meta, the verdict stamp with any score, and actions. */
+export default function DetailHero({ entry, backHref, backLabel, byDirector, actions }: DetailHeroProps) {
+  const router = useRouter();
+  const doorsRef = useRef<HTMLDivElement>(null);
   const { movie } = entry;
   const title = movie.title ?? 'Unknown';
   const bgImg = movie.backdrop_url ?? movie.poster_url ?? null;
   const hasScore = entry.total !== null && entry.total > 0;
   const recColor = verdictColor(entry.recommend);
   const tags = (entry.secondary_tag ?? '').split(',').map(t => t.trim()).filter(Boolean);
-  const meta = [
-    movie.year ? String(movie.year) : null,
-    movie.director,
+  const scores = scoresOf(entry);
+  const meta: ReactNode[] = [
+    movie.year,
+    movie.director && byDirector > 0
+      ? (
+        <Link key="director" href={`/vault?q=${encodeURIComponent(movie.director)}`} prefetch={false} className="vdetail-tag vdetail-director" title={`${byDirector} more by ${movie.director}`}>
+          {movie.director} <span className="vdetail-director-more">+{byDirector} more</span>
+        </Link>
+      )
+      : movie.director,
     formatRuntime(movie.runtime_min),
-  ].filter(Boolean) as string[];
+  ].filter(Boolean);
+
+  /** Back to the vault means back to your place in it: same filters, same scroll position. */
+  function goBack(e: React.MouseEvent) {
+    if (backHref !== '/vault' || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    const place = readPlace();
+    if (!place) return;
+    e.preventDefault();
+    markReturn();
+    router.push(vaultHref(place.query), { scroll: false });
+  }
 
   return (
     <header className="vdetail-hero">
       {bgImg ? (
-        <motion.div className="vdetail-hero-media" variants={backdropZoom} initial="initial" animate="animate">
+        <div className="vdetail-hero-media">
           <Image
             src={bgImg}
             alt=""
@@ -48,40 +72,32 @@ export default function DetailHero({ entry, backHref, backLabel, actions }: Deta
             priority
             placeholder="blur"
             blurDataURL={BLUR}
+            onLoad={() => openDoors(doorsRef.current)}
           />
-        </motion.div>
+        </div>
       ) : (
         <div className="vdetail-hero-media vdetail-hero-fallback" />
       )}
+      <Doors ref={doorsRef} />
       <div className="vdetail-hero-shade" aria-hidden="true" />
 
       <div className="vdetail-hero-inner">
-        <Link href={backHref} className="vdetail-back">
+        <Link href={backHref} className="vdetail-back" onClick={goBack}>
           <ArrowLeft size={16} aria-hidden="true" />
           {backLabel}
         </Link>
 
-        <motion.div className="vdetail-hero-body" variants={fadeUp} initial="initial" animate="animate">
+        <div className="vdetail-hero-body is-arriving">
           <h1 className="vdetail-title">{title}</h1>
 
-          {(meta.length > 0 || movie.imdb_rating) && (
+          {meta.length > 0 && (
             <p className="vdetail-meta">
               {meta.map((m, i) => (
-                <Fragment key={m}>
+                <Fragment key={i}>
                   {i > 0 && <span className="vdetail-sep" aria-hidden="true">·</span>}
                   <span>{m}</span>
                 </Fragment>
               ))}
-              {movie.imdb_rating && (
-                <>
-                  {meta.length > 0 && <span className="vdetail-sep" aria-hidden="true">·</span>}
-                  <span className="vdetail-imdb">
-                    <Star size={14} fill="currentColor" aria-hidden="true" />
-                    {movie.imdb_rating}
-                    <span className="vdetail-imdb-src">IMDb</span>
-                  </span>
-                </>
-              )}
             </p>
           )}
 
@@ -111,24 +127,24 @@ export default function DetailHero({ entry, backHref, backLabel, actions }: Deta
           )}
 
           <div className="vdetail-score-row">
-            {hasScore ? (
-              <p className="vdetail-score" aria-label={`Vault score ${entry.total} out of 10`}>
+            {hasScore && (
+              <p className="vdetail-score" aria-label={`Score ${entry.total} out of 10`}>
+                {scores && <ScoreDial scores={scores} bonus={entry.bonus === 1} size={92} className="vdetail-score-dial" />}
                 <span className="vdetail-score-value">{entry.total}</span>
                 <span className="vdetail-score-denom">/ 10</span>
               </p>
-            ) : (
-              <p className="vdetail-unscored">Not rated yet</p>
             )}
             {entry.recommend && recColor && (
-              <span className="vdetail-verdict" style={{ '--verdict': recColor } as React.CSSProperties}>
-                <span className="vault-dot" aria-hidden="true" />
-                {VERDICT_LABEL[entry.recommend] ?? entry.recommend}
-              </span>
+              <p className="vdetail-stamp" style={{ '--verdict': recColor } as React.CSSProperties}>
+                <span className="sr-only">Verdict: {VERDICT_LABEL[entry.recommend] ?? entry.recommend}</span>
+                <span aria-hidden="true">{VERDICT_STAMP[entry.recommend] ?? entry.recommend}</span>
+              </p>
             )}
+            {!hasScore && !entry.recommend && <p className="vdetail-unscored">Not rated yet</p>}
           </div>
 
           <div className="vdetail-actions">{actions}</div>
-        </motion.div>
+        </div>
       </div>
     </header>
   );

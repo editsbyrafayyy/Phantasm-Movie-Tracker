@@ -1,22 +1,22 @@
 /**
- * Regenerates every app icon from the mark's geometry in lib/visitor.ts.
+ * Regenerates every app icon from the mark's geometry in lib/ajar.ts.
  *
  *   npx tsx scripts/generate-icons.ts
  *
  * Output (public/ unless noted):
  *   icon.svg, favicon-16/32, favicon.ico (+ app/)
- *                               small cut, keyhole filled void so it reads on light tab bars too
- *   apple-touch-icon.png        180, opaque void square (iOS rounds the corners itself); small cut,
- *                               because a home-screen icon is seen at ~60px
- *   android-chrome-192 / -512   purpose "any": the plate alone, transparent (desktop installs, splash)
- *   maskable-192 / -512         purpose "maskable": void full-bleed, plate inside the 80% safe circle
+ *                               small cut on a rounded void tile, so the pale door still shows
+ *                               on light tab bars
+ *   android-chrome-192 / -512   purpose "any": the full cut on the same tile
+ *   apple-touch-icon.png        180, full cut on an opaque void square (iOS rounds the corners itself)
+ *   maskable-192 / -512         purpose "maskable": void full-bleed, mark inside the 80% safe circle
  *
  * Uses sharp, which ships with Next.js.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { visitorSvg, MARK_VOID } from '../lib/visitor';
+import { ajarSvg, MARK_VOID } from '../lib/ajar';
 
 const root = join(__dirname, '..');
 const pub = (f: string) => join(root, 'public', f);
@@ -48,22 +48,22 @@ function ico(images: { size: number; data: Buffer }[]): Buffer {
 }
 
 async function main() {
-  const small = (size: number) => visitorSvg({ cut: 'small', size, hole: MARK_VOID });
+  const tile = (size: number, scale = .94) => ajarSvg({ cut: 'small', size, bg: MARK_VOID, radius: 24, scale });
 
-  writeFileSync(pub('icon.svg'), small(32));
+  writeFileSync(pub('icon.svg'), tile(32));
 
-  writeFileSync(pub('favicon-16x16.png'), await png(small(16), 16));
-  writeFileSync(pub('favicon-32x32.png'), await png(small(32), 32));
+  writeFileSync(pub('favicon-16x16.png'), await png(tile(16), 16));
+  writeFileSync(pub('favicon-32x32.png'), await png(tile(32), 32));
 
-  const icoBuf = ico(await Promise.all([16, 32, 48].map(async size => ({ size, data: await png(small(size), size) }))));
+  const icoBuf = ico(await Promise.all([16, 32, 48].map(async size => ({ size, data: await png(tile(size), size) }))));
   writeFileSync(pub('favicon.ico'), icoBuf);
   writeFileSync(join(root, 'app', 'favicon.ico'), icoBuf);
 
-  writeFileSync(pub('apple-touch-icon.png'), await png(visitorSvg({ cut: 'small', size: 180, bg: MARK_VOID, scale: .78 }), 180));
+  writeFileSync(pub('apple-touch-icon.png'), await png(ajarSvg({ size: 180, bg: MARK_VOID, scale: .84 }), 180));
 
   for (const size of [192, 512]) {
-    writeFileSync(pub(`android-chrome-${size}x${size}.png`), await png(visitorSvg({ size, scale: 1.1 }), size));
-    writeFileSync(pub(`maskable-${size}x${size}.png`), await png(visitorSvg({ cut: 'small', size, bg: MARK_VOID, scale: .7 }), size));
+    writeFileSync(pub(`android-chrome-${size}x${size}.png`), await png(ajarSvg({ size, bg: MARK_VOID, radius: 24, scale: .86 }), size));
+    writeFileSync(pub(`maskable-${size}x${size}.png`), await png(ajarSvg({ size, bg: MARK_VOID, scale: .76 }), size));
   }
   console.log('Icons written.');
 }

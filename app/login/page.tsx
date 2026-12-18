@@ -2,10 +2,12 @@
 
 import { useState, Suspense, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { Eye, EyeOff } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
-import VisitorMark from '@/components/brand/VisitorMark';
+import AjarMark from '@/components/brand/AjarMark';
+
+/** Fetched when someone starts signing in: every page preloads this one for its Sign in link. */
+const loadSupabase = () => import('@/lib/supabase/client');
 
 /** Only same-origin relative paths are allowed as post-login destinations. */
 function safeNext(raw: string | null): string {
@@ -48,8 +50,13 @@ function LoginForm() {
 
     setLoading(true);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email: emailVal, password: passwordVal });
+    let error: { message: string } | null;
+    try {
+      const { createClient } = await loadSupabase();
+      ({ error } = await createClient().auth.signInWithPassword({ email: emailVal, password: passwordVal }));
+    } catch {
+      error = { message: 'Could not reach the sign-in service. Check your connection and try again.' };
+    }
 
     if (error) {
       setError(error.message);
@@ -66,7 +73,7 @@ function LoginForm() {
     <section className="login-page">
       <div className="login-container">
         <div className="login-mark">
-          <VisitorMark size={76} live parts={{ lid: .3, pupil: true, trail: true }} />
+          <AjarMark size={88} live />
         </div>
         {/* Headline */}
         <PageHeader
@@ -76,7 +83,7 @@ function LoginForm() {
         />
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="login-form" noValidate>
+        <form onSubmit={handleSubmit} onFocus={() => { loadSupabase().catch(() => {}); }} className="login-form" noValidate>
           <div className="form-field">
             <label htmlFor="email" className="form-label">Email</label>
             <input

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -9,6 +10,9 @@ import { VaultSkeleton } from '@/components/vault/VaultSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { scoresOf } from '@/lib/dial';
+import { CAST_SEARCHED, castName } from '@/lib/related';
+import type { VaultView } from '@/components/vault/vaultQuery';
+import { VIEW_COOKIE } from '@/components/vault/viewCookie';
 import type { VaultGridEntry } from '@/lib/types';
 
 export const metadata: Metadata = {
@@ -21,7 +25,6 @@ const GRID_SELECT =
   'atmosphere, story, characters, pacing, visuals, thrill, sound, impact, bonus, ' +
   'movie:movies (title, year, runtime_min, poster_url, backdrop_url, director, tmdb_id, cast_list)';
 
-type CastItem = string | { name?: string | null } | null;
 interface GridRow {
   id: string;
   subgenre: string;
@@ -32,20 +35,7 @@ interface GridRow {
   visuals?: number | null; thrill?: number | null; sound?: number | null; impact?: number | null;
   bonus?: number | null;
   created_at: string;
-  movie: (Omit<VaultGridEntry['movie'], 'cast_names'> & { cast_list?: CastItem[] | null }) | null;
-}
-
-/** cast_list items are stored either as objects or as JSON-encoded strings. */
-function castName(c: CastItem): string {
-  if (!c) return '';
-  if (typeof c !== 'string') return c.name ?? '';
-  if (!c.startsWith('{')) return c;
-  try {
-    const parsed = JSON.parse(c) as { name?: unknown };
-    return typeof parsed.name === 'string' ? parsed.name : '';
-  } catch {
-    return '';
-  }
+  movie: (Omit<VaultGridEntry['movie'], 'cast_names'> & { cast_list?: unknown[] | null }) | null;
 }
 
 /** Project a full or partial row down to what the client needs (keeps the RSC payload small). */
@@ -70,7 +60,7 @@ function toGridEntry(row: GridRow): VaultGridEntry {
       backdrop_url: poster ? null : (m?.backdrop_url ?? null),
       director: m?.director ?? null,
       tmdb_id: m?.tmdb_id ?? null,
-      cast_names: (m?.cast_list ?? []).map(castName).filter(Boolean).slice(0, 12),
+      cast_names: (m?.cast_list ?? []).map(castName).filter(Boolean).slice(0, CAST_SEARCHED),
     },
   };
 }
@@ -78,6 +68,7 @@ function toGridEntry(row: GridRow): VaultGridEntry {
 async function VaultContent() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const savedView: VaultView = (await cookies()).get(VIEW_COOKIE)?.value === 'shelf' ? 'shelf' : 'wall';
 
   let entries: VaultGridEntry[];
 
@@ -123,10 +114,10 @@ async function VaultContent() {
       <div className="vault-content vault-head">
         <PageHeader
           title="The Vault"
-          eyebrow={`${entries.length} film${entries.length === 1 ? '' : 's'} rated`}
+          eyebrow={`${entries.length} film${entries.length === 1 ? '' : 's'} logged`}
         />
       </div>
-      <MovieGrid entries={entries} />
+      <MovieGrid entries={entries} savedView={savedView} />
     </>
   );
 }

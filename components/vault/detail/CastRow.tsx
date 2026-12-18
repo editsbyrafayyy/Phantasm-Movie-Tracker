@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import type { Movie } from '@/lib/types';
 
 type CastItem = NonNullable<Movie['cast_list']>[number] | string;
@@ -12,8 +13,11 @@ function parseCast(item: CastItem): { name: string; character: string | null; pr
   return { name: parsed.name, character: parsed.character ?? null, profilePath: parsed.profile_path ?? null };
 }
 
-/** Horizontal cast strip (cached TMDB cast on the movie row). */
-export default function CastRow({ cast }: { cast: Movie['cast_list'] }) {
+/**
+ * Horizontal cast strip (cached TMDB cast on the movie row). `elsewhere`: how many other films in
+ * the vault each name is in; those names link to a vault search for them.
+ */
+export default function CastRow({ cast, elsewhere }: { cast: Movie['cast_list']; elsewhere?: Record<string, number> }) {
   if (!cast || cast.length === 0) return null;
   return (
     <section className="vdetail-section" aria-labelledby="detail-cast-heading">
@@ -21,8 +25,9 @@ export default function CastRow({ cast }: { cast: Movie['cast_list'] }) {
       <ul className="cast-row">
         {cast.map((item, i) => {
           const { name, character, profilePath } = parseCast(item as CastItem);
-          return (
-            <li key={`${name}-${i}`} className="cast-card">
+          const more = elsewhere?.[name] ?? 0;
+          const card = (
+            <>
               <div className="cast-avatar">
                 {profilePath ? (
                   <Image src={profilePath} alt="" fill className="detail-cover-img" sizes="64px" />
@@ -33,7 +38,15 @@ export default function CastRow({ cast }: { cast: Movie['cast_list'] }) {
               <div className="cast-info">
                 <p className="cast-name">{name}</p>
                 {character && <p className="cast-character">{character}</p>}
+                {more > 0 && <p className="cast-more">{more} more here</p>}
               </div>
+            </>
+          );
+          return (
+            <li key={`${name}-${i}`}>
+              {more > 0
+                ? <Link href={`/vault?q=${encodeURIComponent(name)}`} prefetch={false} className="cast-card is-link">{card}</Link>
+                : <div className="cast-card">{card}</div>}
             </li>
           );
         })}
