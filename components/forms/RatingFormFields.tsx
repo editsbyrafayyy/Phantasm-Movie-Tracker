@@ -85,7 +85,7 @@ export default function RatingFormFields({
         </div>
 
         <div className="form-section">
-          <label className="form-label" htmlFor="secondary-tag">Secondary tag</label>
+          <label className="form-label" htmlFor="secondary-tag">Secondary tag <span className="form-optional">optional</span></label>
           <select
             id="secondary-tag"
             className="field-input field-select"
@@ -94,6 +94,10 @@ export default function RatingFormFields({
             disabled={disabled}
           >
             <option value="">None</option>
+            {/* Older films can carry a tag that has since left the list */}
+            {form.secondaryTag && !(SECONDARY_TAGS as readonly string[]).includes(form.secondaryTag) && (
+              <option value={form.secondaryTag}>{form.secondaryTag}</option>
+            )}
             {SECONDARY_TAGS.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
@@ -165,15 +169,18 @@ interface FormSubmitBarProps {
   label:    string;
   /** A second way to save, shown beside the main button. */
   next?:    { label: string; hint: string } | null;
+  /** Why the last save didn't go through, shown right by the button. */
+  problem?: string | null;
   /** Optional extra control rendered above the bar (e.g. restore previous). */
   children?: ReactNode;
 }
 
 /** Sticky footer: running total + primary action, always in reach on phones. */
-export function FormSubmitBar({ total, loading, label, next, children }: FormSubmitBarProps) {
+export function FormSubmitBar({ total, loading, label, next, problem, children }: FormSubmitBarProps) {
   const hasScore = total > 0;
   return (
     <div className="form-submit-bar">
+      {problem && <p className="form-submit-problem" role="alert">{problem}</p>}
       {children}
       <div className="form-submit-row">
         <div className="form-total" aria-live="polite">

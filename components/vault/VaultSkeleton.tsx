@@ -26,7 +26,8 @@ export function VaultSkeleton({ count = 15 }: { count?: number }) {
             </div>
           </div>
         </div>
-        <div className="movie-grid vault-movie-grid">
+        <div className="skeleton vault-skel-group" />
+        <div className="movie-grid vault-movie-grid is-big">
           {Array.from({ length: count }).map((_, i) => (
             <div
               key={i}

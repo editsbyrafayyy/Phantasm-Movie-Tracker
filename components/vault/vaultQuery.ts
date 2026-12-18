@@ -1,6 +1,6 @@
 import { SUBGENRES } from '@/lib/config';
 import { DECADE_OPTIONS, DEFAULT_FILTERS, RATING_OPTIONS, RUNTIME_OPTIONS, SORT_OPTIONS, shelfTitle, type VaultFilterState } from './VaultFilters';
-import { VERDICTS } from './verdict';
+import { VERDICTS, VERDICT_SHORT } from './verdict';
 import type { VaultGridEntry } from '@/lib/types';
 
 /** The vault's search, filters, sort and view as a query string, so Back, reload and shared links all land in the same place. */
@@ -39,61 +39,50 @@ export function vaultQuery(f: VaultFilterState, view: VaultView): string {
   return p.toString();
 }
 
-// ── Dividers ──────────────────────────────────────────────────────────────────
+// ── Groups ────────────────────────────────────────────────────────────────────
 
-const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
-
-/** Which divider a film files behind, for the current sort: [big line, small line]. */
-function dividerOf(e: VaultGridEntry, sort: VaultFilterState['sort']): [string, string] {
+/** Which heading a film goes under for the current sort: [label, small print]. Null: no headings. */
+function headingOf(e: VaultGridEntry, sort: VaultFilterState['sort']): [string, string] | null {
   const { movie: m, total } = e;
+  const verdict = e.recommend ? VERDICT_SHORT[e.recommend] : 'No verdict';
   switch (sort) {
+    case 'verdict':
+      return [verdict, ''];
     case 'az': case 'za': {
       const c = shelfTitle(m.title).charAt(0).toUpperCase();
       return [/[A-Z]/.test(c) ? c : '#', ''];
     }
     case 'year_desc': case 'year_asc':
-      return m.year ? [`${Math.floor(m.year / 10) * 10}s`, ''] : ['No year', ''];
+      return [m.year ? `${Math.floor(m.year / 10) * 10}s` : 'Year unknown', ''];
     case 'runtime_desc': case 'runtime_asc':
-      if (!m.runtime_min) return ['No runtime', ''];
-      return m.runtime_min > 120 ? ['2h+', 'Over two hours'] : m.runtime_min >= 90 ? ['90m+', 'Up to two hours'] : ['Short', 'Under 90 minutes'];
+      if (!m.runtime_min) return ['Length unknown', ''];
+      return [m.runtime_min > 120 ? 'Over two hours' : m.runtime_min >= 90 ? '90 minutes to two hours' : 'Under 90 minutes', ''];
     case 'top': case 'worst': {
-      if (total && total > 0) { const n = Math.min(9, Math.floor(total)); return [n === 9 ? '9+' : `${n}s`, 'out of 10']; }
-      return [e.recommend === 'No' ? 'Skip' : e.recommend === 'Yes' ? 'Good' : e.recommend || 'Unrated', 'No score yet'];
+      if (!total || total <= 0) return [verdict, 'Not scored yet'];
+      const n = Math.min(9, Math.floor(total));
+      return [n === 9 ? '9 and up' : `${n} to ${n + 1}`, 'Out of 10'];
     }
-    default: {
-      const d = new Date(e.created_at);
-      return [MONTH.format(d), String(d.getUTCFullYear())];
-    }
+    default:
+      return null;   // Recently added: one run, newest first
   }
 }
 
-export interface Divider { key: string; label: string; sub: string; count: number }
-export type ShelfItem = { divider: Divider } | { entry: VaultGridEntry };
+export interface VaultGroup { key: string; label: string; sub: string; count: number; films: VaultGridEntry[] }
 
-/** Films needed after a double-size one so the next divider can't slide in ahead of it. */
-const TAIL = 6;
-
-/**
- * Files sorted films behind dividers. `wall` lets a Peak film near the end of a long group move up
- * a few places, so the smaller films after it fill the gaps its size leaves.
- */
-export function withDividers(sorted: VaultGridEntry[], sort: VaultFilterState['sort'], wall: boolean): ShelfItem[] {
-  const groups: { label: string; sub: string; films: VaultGridEntry[] }[] = [];
-  for (const e of sorted) {
-    const [label, sub] = dividerOf(e, sort);
-    const last = groups[groups.length - 1];
-    if (last && last.label === label && last.sub === sub) last.films.push(e);
-    else groups.push({ label, sub, films: [e] });
-  }
-  return groups.flatMap(({ label, sub, films }) => {
-    let list = films;
-    if (wall && films.length >= TAIL + 2) {
-      const tail = films.slice(-TAIL);
-      list = [...films.slice(0, -TAIL), ...tail.filter(e => e.recommend === 'Peak'), ...tail.filter(e => e.recommend !== 'Peak')];
+/** Splits sorted films under headings, keeping only the first `limit` films but the full counts. */
+export function groupFilms(sorted: VaultGridEntry[], sort: VaultFilterState['sort'], limit: number): VaultGroup[] {
+  const groups: VaultGroup[] = [];
+  sorted.forEach((e, i) => {
+    const [label, sub] = headingOf(e, sort) ?? ['', ''];
+    const key = `${label}|${sub}`;
+    let g = groups[groups.length - 1];
+    if (g?.key !== key) {
+      if (i >= limit) return;
+      g = { key, label, sub, count: 0, films: [] };
+      groups.push(g);
     }
-    return [
-      { divider: { key: `${label}|${sub}`, label, sub, count: films.length } },
-      ...list.map(entry => ({ entry })),
-    ];
+    g.count++;
+    if (i < limit) g.films.push(e);
   });
+  return groups;
 }

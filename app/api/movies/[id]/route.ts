@@ -97,9 +97,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (body.subgenre !== undefined && !isValidSubgenre(body.subgenre)) {
     return NextResponse.json({ error: 'Invalid subgenre' }, { status: 400 });
   }
-  if (body.secondaryTag !== undefined && !isValidSecondaryTag(body.secondaryTag)) {
-    return NextResponse.json({ error: 'Invalid secondary tag' }, { status: 400 });
-  }
   if (body.recommend !== undefined && !isValidRecommend(body.recommend)) {
     return NextResponse.json({ error: 'Invalid recommendation' }, { status: 400 });
   }
@@ -136,6 +133,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const existingEntry = existing as unknown as Entry;
   const guard = guardOwnerEntry(user.id, existingEntry.user_id);
   if (guard) return guard;
+
+  // Older films can carry a tag that has since left the list: keeping it is fine, picking it anew isn't.
+  if (body.secondaryTag !== undefined && body.secondaryTag !== existingEntry.secondary_tag && !isValidSecondaryTag(body.secondaryTag)) {
+    return NextResponse.json({ error: 'Invalid secondary tag' }, { status: 400 });
+  }
 
   // Quick toggle logic if only updating must_watch
   if (body.must_watch !== undefined && Object.keys(body).every(k => k === 'must_watch')) {

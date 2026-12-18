@@ -154,7 +154,7 @@ export default async function HomePage() {
             as="section"
             title="From the"
             accent="vault"
-            subtitle="Everything I’ve logged, shelved by subgenre. Pull a tape out to see it."
+            subtitle="Every film I’ve logged, best first. Pick a subgenre to narrow the stack."
             actions={<Suspense fallback={null}><RouletteTrigger entries={toCards(entries)} canStream={!!user} /></Suspense>}
             className="home-vault-header"
           />

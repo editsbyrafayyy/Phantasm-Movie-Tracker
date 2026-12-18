@@ -10,7 +10,7 @@ import DetailActions from '@/components/vault/detail/DetailActions';
 import EntryTags from '@/components/vault/detail/EntryTags';
 import CastRow from '@/components/vault/detail/CastRow';
 import BoxSet from '@/components/vault/detail/BoxSet';
-import TapeRail from '@/components/ui/TapeRail';
+import TapeStack from '@/components/ui/TapeStack';
 import DetailSidebar from '@/components/vault/detail/DetailSidebar';
 import { extractDominantColor } from '@/lib/posterColor';
 import type { RelatedFilms } from '@/lib/related';
@@ -228,12 +228,10 @@ export default function MovieDetailV3({ entry, related, searchable, isOwner, isS
           {related.franchise && <BoxSet {...related.franchise} currentId={entry.id} />}
           <CastRow cast={movie.cast_list} elsewhere={searchable ? related.elsewhere : undefined} />
           {related.similar.length > 0 && (
-            <TapeRail
-              className="vdetail-section"
-              films={related.similar}
-              label="similar films"
-              heading={<h2 className="vdetail-h2">More like this</h2>}
-            />
+            <section className="vdetail-section">
+              <h2 className="vdetail-h2">More like this</h2>
+              <TapeStack films={related.similar} />
+            </section>
           )}
         </div>
       </div>

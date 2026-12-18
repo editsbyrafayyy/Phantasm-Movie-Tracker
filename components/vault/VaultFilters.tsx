@@ -10,7 +10,7 @@ import { VERDICTS, VERDICT_LABEL, verdictColor } from './verdict';
 
 // ── Filter model ──────────────────────────────────────────────────────────────
 
-export type SortKey = 'recent' | 'top' | 'worst' | 'year_desc' | 'year_asc' | 'runtime_desc' | 'runtime_asc' | 'az' | 'za';
+export type SortKey = 'verdict' | 'recent' | 'top' | 'worst' | 'year_desc' | 'year_asc' | 'runtime_desc' | 'runtime_asc' | 'az' | 'za';
 export type DecadeBucket = 'all' | '2020s' | '2010s' | '2000s' | '1990s' | '1980s' | 'pre1980';
 export type RuntimeBucket = 'all' | 'under90' | '90to120' | 'over120';
 export type RatingBucket = 'all' | 'rated' | 'unrated';
@@ -28,10 +28,11 @@ export interface VaultFilterState {
 
 export const DEFAULT_FILTERS: VaultFilterState = {
   search: '', genre: null, tag: null, verdict: null,
-  decade: 'all', runtime: 'all', rating: 'all', sort: 'recent',
+  decade: 'all', runtime: 'all', rating: 'all', sort: 'verdict',
 };
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'verdict',      label: 'By verdict' },
   { value: 'recent',       label: 'Recently added' },
   { value: 'top',          label: 'Highest rated' },
   { value: 'worst',        label: 'Lowest rated' },
@@ -101,6 +102,8 @@ const byRating = (worstFirst: boolean) => (a: VaultGridEntry, b: VaultGridEntry)
   return worstFirst ? -d : d;
 };
 
+const byNewest = (a: VaultGridEntry, b: VaultGridEntry) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0);
+
 /** Pure filter + sort. `search` should already be deferred by the caller. */
 export function applyVaultFilters(entries: VaultGridEntry[], f: VaultFilterState): VaultGridEntry[] {
   const q = f.search.trim().toLowerCase();
@@ -133,7 +136,8 @@ export function applyVaultFilters(entries: VaultGridEntry[], f: VaultFilterState
     case 'year_asc':     result.sort((a, b) => (a.movie.year ?? 0) - (b.movie.year ?? 0)); break;
     case 'runtime_desc': result.sort((a, b) => (b.movie.runtime_min ?? 0) - (a.movie.runtime_min ?? 0)); break;
     case 'runtime_asc':  result.sort((a, b) => (a.movie.runtime_min ?? 0) - (b.movie.runtime_min ?? 0)); break;
-    case 'recent':       result.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0)); break;
+    case 'recent':       result.sort(byNewest); break;
+    case 'verdict':      result.sort((a, b) => verdictRank(a) - verdictRank(b) || (b.total ?? 0) - (a.total ?? 0) || byNewest(a, b)); break;
   }
   return result;
 }

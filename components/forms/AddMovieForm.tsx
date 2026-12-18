@@ -55,6 +55,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
   const [showReveal, setShowReveal] = useState(false);
   const [toast,      setToast]      = useState<{ message: string; type: ToastType } | null>(null);
   const [errors,     setErrors]     = useState<RatingErrors>({});
+  const [problem,    setProblem]    = useState<string | null>(null);
   const [vaultTitles, setVaultTitles] = useState<VaultTitle[]>([]);
 
   // Load the user's own titles once for the duplicate check
@@ -105,6 +106,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
     e.preventDefault();
     const newErrors = validateRatingForm(form);
     setErrors(newErrors);
+    setProblem(Object.values(newErrors).length ? `${Object.values(newErrors).join(', then ').replace(', then P', ', then p')} before saving.` : null);
     if (Object.keys(newErrors).length > 0) {
       document.getElementById(newErrors.title ? 'title' : 'subgenre')?.focus();
       return;
@@ -127,7 +129,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         if (res.status === 409)      errMessage = 'This film is already in your vault.';
         else if (res.status === 429) errMessage = 'Too many requests. Wait a moment and try again.';
         else if (res.status === 401) errMessage = 'Your session has expired. Sign in again.';
-        setToast({ message: errMessage, type: 'error' });
+        setProblem(errMessage);
         setLoading(false);
         return;
       }
@@ -138,7 +140,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         setTimeout(() => router.push('/vault'), 900);
       }
     } catch {
-      setToast({ message: 'Network error. Check your connection and try again.', type: 'error' });
+      setProblem('Could not reach the server. Check your connection and try again.');
       setLoading(false);
     }
   }
@@ -161,7 +163,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         )}
       />
 
-      <FormSubmitBar total={total} loading={loading} label="Add to vault" />
+      <FormSubmitBar total={total} loading={loading} label="Add to vault" problem={problem} />
 
       {toast && (
         <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />

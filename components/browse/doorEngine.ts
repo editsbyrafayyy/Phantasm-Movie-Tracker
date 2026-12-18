@@ -83,8 +83,8 @@ void main() {
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const easeOut   = (t: number) => 1 - (1 - t) ** 2;
 
-/** Where the doors meet: right of centre, clear of the title. Phones have the title below, so the middle. */
-export const crackAt = (phone: boolean) => (phone ? 0.5 : 0.64);
+/** Where the doors meet: right of centre, clear of the title. */
+export const CRACK_AT = 0.64;
 
 export class DoorEngine {
   private renderer: Renderer;
@@ -110,7 +110,7 @@ export class DoorEngine {
       uniforms: {
         tCurrent: { value: blank }, tNext: { value: blank },
         uResolution: { value: [1, 1] }, uCurrentSize: { value: [1, 1] }, uNextSize: { value: [1, 1] },
-        uZoom: { value: 1 }, uProgress: { value: 0 }, uCrack: { value: 0.5 }, uTime: { value: 0 },
+        uZoom: { value: 1 }, uProgress: { value: 0 }, uCrack: { value: CRACK_AT }, uTime: { value: 0 },
       },
     });
     this.mesh = new Mesh(gl, { geometry: new Triangle(gl), program: this.program });
@@ -137,7 +137,7 @@ export class DoorEngine {
   }
 
   /** Put the doors in front of the page's still image, closed. */
-  begin(from: HTMLImageElement, to: HTMLImageElement, zoom: number, crack: number) {
+  begin(from: HTMLImageElement, to: HTMLImageElement, zoom: number) {
     this.prime(from);
     this.prime(to);
     const u = this.program.uniforms;
@@ -146,7 +146,6 @@ export class DoorEngine {
     u.uCurrentSize.value = [from.naturalWidth || 1, from.naturalHeight || 1];
     u.uNextSize.value = [to.naturalWidth || 1, to.naturalHeight || 1];
     u.uZoom.value = zoom;
-    u.uCrack.value = crack;
     this.set(0);
     this.canvas.classList.add('is-on');
   }

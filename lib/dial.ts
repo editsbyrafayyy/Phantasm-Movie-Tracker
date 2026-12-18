@@ -17,7 +17,8 @@ const f3 = (n: number) => +n.toFixed(3);
 /** Point on a circle, angle in degrees clockwise from 12 o'clock. */
 export function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
   const t = (deg * Math.PI) / 180;
-  return [cx + r * Math.sin(t), cy - r * Math.cos(t)];
+  // Rounded: server and browser can disagree on the last digits, which React reports as a mismatch.
+  return [+(cx + r * Math.sin(t)).toFixed(3), +(cy - r * Math.cos(t)).toFixed(3)];
 }
 
 /** Annular segment with straight, constant-width gaps between neighbours. */

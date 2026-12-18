@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!movieId) {
-    return NextResponse.json({ error: 'Failed to save movie metadata' }, { status: 500 });
+    return NextResponse.json({ error: 'This film isn’t in the catalogue yet and couldn’t be added to it, so nothing was saved.' }, { status: 500 });
   }
 
   // ── Check for duplicate entry ──────────────────────────────────────────────
@@ -319,7 +319,9 @@ export async function POST(req: NextRequest) {
 
   if (entryError || !entry) {
     console.error('entries insert error', entryError);
-    return NextResponse.json({ error: 'Failed to save entry' }, { status: 500 });
+    // Their own rating failed to save: tell them what the database objected to, so it can be fixed.
+    const why = entryError ? ` The database said: ${entryError.message} (${entryError.code}).` : '';
+    return NextResponse.json({ error: `Your rating wasn’t saved.${why}` }, { status: 500 });
   }
 
   const OWNER_ID = process.env.OWNER_USER_ID;

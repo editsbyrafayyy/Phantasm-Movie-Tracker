@@ -5,7 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import IntentLink from '@/components/ui/IntentLink';
 import { Search, X, Film, Plus } from 'lucide-react';
-import TapeShelf from '@/components/home/TapeShelf';
+import TapeStack from '@/components/ui/TapeStack';
+import { VERDICTS } from '@/components/vault/verdict';
+import { SUBGENRE_HEX } from '@/lib/config';
 import CustomSelect from '@/components/ui/CustomSelect';
 import type { HomeCard, HomeSearchHit } from '@/lib/types';
 
@@ -17,8 +19,10 @@ type Props = {
   canAdd?: boolean;
 };
 
-/** Matches the nth-of-type rule for .home-vault-body in globals.css. */
-const PHONE_SHELVES = 3;
+/** Best first: by verdict, then by score. */
+const rank = (f: HomeCard) => { const i = VERDICTS.indexOf(f.recommend as typeof VERDICTS[number]); return i < 0 ? VERDICTS.length : i; };
+const bestFirst = (a: HomeCard, b: HomeCard) => rank(a) - rank(b) || (b.total ?? 0) - (a.total ?? 0);
+const shortGenre = (g: string) => g.replace(' Horror', '').replace(' (Non-Horror)', '');
 
 export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafayyy', canAdd = false }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,46 +60,27 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
       (recFilter === 'All' || e.recommend === recFilter) && (genreFilter === 'All' || e.subgenre === genreFilter));
   }, [entries, isSearching, q, answered, hits, recFilter, genreFilter]);
 
-  // Default carousel entries (when not searching)
-  const filteredEntries = useMemo(() => {
-    return entries.filter(entry => {
-      // Recommendation Filter
-      let recMatch = true;
-      if (recFilter !== 'All') {
-        if (entry.recommend !== recFilter) recMatch = false;
-      }
+  const filteredEntries = useMemo(() => entries
+    .filter(e => (recFilter === 'All' || e.recommend === recFilter) && (genreFilter === 'All' || e.subgenre === genreFilter))
+    .sort(bestFirst), [entries, recFilter, genreFilter]);
 
-      // Genre Filter
-      let genreMatch = true;
-      if (genreFilter !== 'All') {
-        if (entry.subgenre !== genreFilter) genreMatch = false;
-      }
-
-      return recMatch && genreMatch;
-    });
-  }, [entries, recFilter, genreFilter]);
-
-  // Group by subgenre for the category rows
-  const bySubgenre = useMemo(() => {
-    const grouped: Record<string, HomeCard[]> = {};
-    for (const entry of filteredEntries) {
-      if (!grouped[entry.subgenre]) grouped[entry.subgenre] = [];
-      grouped[entry.subgenre].push(entry);
+  // One tab per subgenre that has films, counting only the verdict you picked.
+  const tabs = useMemo(() => {
+    const counts = new Map<string, number>();
+    let all = 0;
+    for (const e of entries) {
+      if (recFilter !== 'All' && e.recommend !== recFilter) continue;
+      counts.set(e.subgenre, (counts.get(e.subgenre) ?? 0) + 1);
+      all++;
     }
-    return grouped;
-  }, [filteredEntries]);
-
-  // Unique genres present in the user's actual entries
-  const availableGenres = useMemo(() => {
-    const genres = new Set(entries.map(e => e.subgenre).filter(Boolean));
-    return Array.from(genres).sort();
-  }, [entries]);
-
-  const isFiltering = recFilter !== 'All' || genreFilter !== 'All';
-  const shelves = subgenreOrder.filter(g => (bySubgenre[g]?.length ?? 0) >= (isFiltering ? 1 : 2));
+    return [
+      { genre: 'All', label: 'All films', count: all },
+      ...subgenreOrder.filter(g => counts.has(g) || g === genreFilter).map(g => ({ genre: g, label: shortGenre(g), count: counts.get(g) ?? 0 })),
+    ];
+  }, [entries, subgenreOrder, recFilter, genreFilter]);
 
   return (
-    <div className={`home-vault-body${isFiltering ? ' is-filtering' : ''}`}>
+    <div className="home-vault-body">
       {/* Search & Filter Controls Bar */}
       <div className={`home-vault-filters${isPending ? ' is-pending' : ''}`}>
         {/* Search Input */}
@@ -111,7 +96,11 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
               className="home-vault-search-input"
               placeholder="Title, director, cast, tag…"
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={e => {
+                // A new search covers every film, whichever tab was open; a tab can still narrow it after.
+                if (!searchQuery) setGenreFilter('All');
+                setSearchQuery(e.target.value);
+              }}
             />
             {searchQuery && (
               <button
@@ -145,21 +134,21 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
             ariaLabel="Filter by verdict"
           />
         </div>
+      </div>
 
-        {/* Genre Filter */}
-        <div className="home-filter-field">
-          <span className="home-filter-label" aria-hidden="true">Genre</span>
-          <CustomSelect
-            value={genreFilter}
-            onChange={(v) => startTransition(() => setGenreFilter(v))}
-            options={[
-              { value: 'All', label: 'All genres' },
-              ...availableGenres.map(g => ({ value: g, label: g })),
-            ]}
-            ariaLabel="Filter by genre"
-            align="right"
-          />
-        </div>
+      <div className="home-genres" role="group" aria-label="Subgenre">
+        {tabs.map(t => (
+          <button
+            key={t.genre}
+            type="button"
+            className={`home-genre${genreFilter === t.genre ? ' is-active' : ''}`}
+            style={{ '--genre': SUBGENRE_HEX[t.genre] ?? 'var(--red)' } as React.CSSProperties}
+            aria-pressed={genreFilter === t.genre}
+            onClick={() => startTransition(() => setGenreFilter(t.genre))}
+          >
+            {t.label} <span className="home-genre-count">{t.count}</span>
+          </button>
+        ))}
       </div>
 
       {/* ── Active Search Results View ─────────────────────────────────── */}
@@ -275,15 +264,10 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
           )}
         </div>
       ) : (
-        /* ── Default Category Carousel Rows ───────────────────────────── */
+        /* ── The stack ─────────────────────────────────────────────────── */
         <>
-          {shelves.map(genre => <TapeShelf key={genre} genre={genre} films={bySubgenre[genre]} />)}
-
-          {/* Phones show the first few shelves; the rest are a tap away. */}
-          {!isFiltering && shelves.length > PHONE_SHELVES && (
-            <Link href="/vault?view=shelf" className="btn-secondary home-more-shelves">
-              See all {entries.length} films on the shelf
-            </Link>
+          {filteredEntries.length > 0 && (
+            <TapeStack key={`${genreFilter}|${recFilter}`} films={filteredEntries} from="%2F" cut={60} preview />
           )}
 
           {filteredEntries.length === 0 && (

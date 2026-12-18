@@ -3,10 +3,10 @@
 import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Copy, LayoutGrid, LibraryBig, ListChecks } from 'lucide-react';
+import { Copy, LayoutGrid, ListChecks, Rows3 } from 'lucide-react';
 import MovieCard from './MovieCard';
 import VaultShelf from './VaultShelf';
-import { parseVaultQuery, vaultQuery, withDividers, type VaultView } from './vaultQuery';
+import { groupFilms, parseVaultQuery, vaultQuery, type VaultView } from './vaultQuery';
 import { VIEW_COOKIE } from './viewCookie';
 import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState } from './VaultFilters';
 import SubgenreDistributionBar from './SubgenreDistributionBar';
@@ -25,7 +25,7 @@ interface MovieGridProps {
 // The first batch is server-rendered; later batches mount as the sentinel nears the viewport,
 // so 276 films never hydrate, decode and lay out at once.
 const BATCH = 60;
-/** Spines are small: a screen of shelves holds more. */
+/** Tapes are small: a screen of them holds more. */
 const SHELF_BATCH = 120;
 /** Cards in the first row get eager, high-priority posters. */
 const PRIORITY_COUNT = 5;
@@ -36,8 +36,8 @@ const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLa
 const noSubscribe = () => () => {};
 
 const VIEWS = [
-  { id: 'wall', label: 'Wall', Icon: LayoutGrid },
-  { id: 'shelf', label: 'Shelf', Icon: LibraryBig },
+  { id: 'wall', label: 'Posters', Icon: LayoutGrid },
+  { id: 'shelf', label: 'Tapes', Icon: Rows3 },
 ] as const;
 
 export default function MovieGrid({ entries, savedView }: MovieGridProps) {
@@ -125,15 +125,9 @@ export default function MovieGrid({ entries, savedView }: MovieGridProps) {
     return () => io.disconnect();
   }, [hasMore, limit, batch]);
 
-  // Double-size Peak and faded Garbage only mean something next to other verdicts.
-  const wall = view === 'wall' && !deferredFilters.verdict;
-  const items = useMemo(() => {
-    const all = withDividers(filtered, deferredFilters.sort, wall);
-    if (filtered.length <= limit) return all;
-    let films = 0;
-    const end = all.findIndex(i => 'entry' in i && ++films > limit);
-    return all.slice(0, end);
-  }, [filtered, deferredFilters.sort, wall, limit]);
+  const { sort, verdict } = deferredFilters;
+  const groups = useMemo(() => groupFilms(filtered, sort, limit), [filtered, sort, limit]);
+  const firstIndex = groups.map((_, g) => groups.slice(0, g).reduce((n, x) => n + x.films.length, 0));
 
   // Sticky toolbar: only show the glass band once it is actually stuck under the navbar.
   const stickRef = useRef<HTMLDivElement>(null);
@@ -245,36 +239,33 @@ export default function MovieGrid({ entries, savedView }: MovieGridProps) {
               savePlace({ query, limit, y: window.scrollY });
             }}
           >
-            {view === 'shelf' ? <VaultShelf items={items} count={filtered.length} /> : (
-              <ul
-                className={`movie-grid vault-movie-grid${wall ? ' is-wall' : ''}${selectMode ? ' is-selecting' : ''}`}
-                aria-label={`${filtered.length} films`}
-              >
-                {items.map((item, idx) => ('divider' in item
-                  ? (
-                    <li key={item.divider.key} className="wall-divider">
-                      <span className="wall-divider-label">{item.divider.label}</span>
-                      <span className="wall-divider-sub">
-                        {item.divider.sub && <>{item.divider.sub}<br /></>}
-                        {item.divider.count} film{item.divider.count === 1 ? '' : 's'}
-                      </span>
-                    </li>
-                  )
-                  : (
-                    <MovieCard
-                      key={item.entry.id}
-                      entry={item.entry}
-                      index={idx}
-                      priority={idx <= PRIORITY_COUNT}
-                      selectMode={selectMode}
-                      selected={selectMode && selectedIds.includes(item.entry.id)}
-                      onToggleSelect={toggleSelect}
-                      onSubgenreClick={filterBySubgenre}
-                    />
-                  )
-                ))}
-              </ul>
-            )}
+            {groups.map((g, gi) => (
+              <section key={g.key} className="vault-group" aria-label={g.label || 'Films'}>
+                {g.label && (
+                  <h2 className="vault-group-head">
+                    <span className="vault-group-label">{g.label}</span>
+                    {g.sub && <span className="vault-group-sub">{g.sub}</span>}
+                    <span className="vault-group-count">{g.count} film{g.count === 1 ? '' : 's'}</span>
+                  </h2>
+                )}
+                {view === 'shelf' ? <VaultShelf films={g.films} /> : (
+                  <ul className={`movie-grid vault-movie-grid${sort === 'verdict' && g.label === 'Peak' ? ' is-big' : ''}${verdict ? '' : ' is-mixed'}${selectMode ? ' is-selecting' : ''}`}>
+                    {g.films.map((entry, i) => (
+                      <MovieCard
+                        key={entry.id}
+                        entry={entry}
+                        index={firstIndex[gi] + i}
+                        priority={firstIndex[gi] + i < PRIORITY_COUNT}
+                        selectMode={selectMode}
+                        selected={selectMode && selectedIds.includes(entry.id)}
+                        onToggleSelect={toggleSelect}
+                        onSubgenreClick={filterBySubgenre}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
           </div>
           {hasMore && <div ref={sentinelRef} className="vault-grid-sentinel" aria-hidden="true" />}
         </DialInspectorProvider>

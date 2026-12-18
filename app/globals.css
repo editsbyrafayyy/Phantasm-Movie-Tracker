@@ -934,6 +934,8 @@ select.form-input {
   color: var(--red);
   opacity: 0.85;
 }
+.form-optional { margin-left:6px;font-weight:400;letter-spacing:.3px;text-transform:none;color:var(--text-dim); }
+.form-submit-problem { margin:0 0 10px;font-family:var(--font-sans);font-size:14px;line-height:1.45;color:#ff8a80; }
 .field-input:disabled { opacity: 0.45; cursor: not-allowed; }
 .field-input[aria-invalid="true"] { border-color: rgba(230, 50, 50, 0.6); }
 .field-hint { font-size: 12px; color: var(--text-dim); margin-top: 6px; line-height: 1.45; }
@@ -1351,28 +1353,30 @@ button.subgenre-makeup-item[aria-pressed="true"] .subgenre-makeup-pct { color:va
 .custom-select-option.selected { color: var(--text); font-weight: 600; }
 .custom-select-option.selected svg { color: var(--red); }
 
-/* Movie grid (vault) — a <ul> of .movie-card-item, with .wall-divider cards between groups */
-.movie-grid { list-style:none;margin:0;padding:8px 0 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:dense;gap:22px 16px;overflow:visible; }
+/* Movie grid (vault) — one <ul> of .movie-card-item under each group heading */
+.movie-grid { list-style:none;margin:0;padding:8px 0 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px 16px;overflow:visible; }
 @media (max-width:1180px) { .movie-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } }
 @media (max-width:900px)  { .movie-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (max-width:640px)  { .movie-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 9px; } }
 
-/* The wall: Peak takes four spaces, Garbage has been left in the sun. */
-.is-wall .is-peak { grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column; }
-.is-wall .is-peak .movie-card { flex:1;display:flex;flex-direction:column; }
-.is-wall .is-peak .movie-card-poster { flex:1;width:100%; }
-.is-wall .is-peak .movie-card-title { font-family:var(--font-display);font-weight:400;font-size:clamp(22px,2.2vw,30px);letter-spacing:.5px;line-height:1; }
-.is-wall .is-peak .movie-card-poster { border-color:color-mix(in srgb, var(--recommend-peak) 45%, transparent); }
-.is-wall .is-garbage .movie-card-poster { filter:grayscale(.85) brightness(.5);transition:filter .4s var(--ease-out),border-color var(--dur); }
-.is-wall .is-garbage .movie-card-title { color:var(--text-dim); }
-.is-wall .is-garbage:hover .movie-card-poster,
-.is-wall .is-garbage:focus-within .movie-card-poster { filter:none; }
+/* Peak gets bigger posters; Garbage has been left in the sun. */
+.movie-grid.is-big { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media (max-width:900px) { .movie-grid.is-big { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:640px) { .movie-grid.is-big { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.is-big .movie-card-poster { border-color:color-mix(in srgb, var(--recommend-peak) 45%, transparent); }
+.is-mixed .is-garbage .movie-card-poster { filter:grayscale(.8) brightness(.6);transition:filter .4s var(--ease-out),border-color var(--dur); }
+.is-mixed .is-garbage:hover .movie-card-poster,
+.is-mixed .is-garbage:focus-within .movie-card-poster { filter:none; }
 
-/* Divider card, like the tabs between sections in a video shop */
-.wall-divider { position:relative;display:flex;flex-direction:column;justify-content:space-between;align-self:start;aspect-ratio:2/3;padding:14px 12px 12px;border-radius:var(--radius);background:linear-gradient(165deg, #1b0c0c, #100909 60%);border:1px solid rgba(230,50,50,.28); }
-.wall-divider-label { font-family:var(--font-display);font-size:clamp(26px,2.9vw,40px);line-height:.92;letter-spacing:.5px;color:var(--text);overflow-wrap:anywhere; }
-.wall-divider-sub { font-family:var(--font-sans);font-size:12px;line-height:1.45;color:var(--text-dim);font-variant-numeric:tabular-nums; }
-@media (max-width:640px) { .wall-divider { padding:11px 9px 9px; } .wall-divider-label { font-size:24px; } .wall-divider-sub { font-size:11px; } }
+/* Group headings */
+.vault-group + .vault-group { margin-top:52px; }
+.vault-group-head { display:flex;align-items:baseline;gap:12px;margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--border-mid);font-weight:400; }
+.vault-group-label { font-family:var(--font-display);font-size:clamp(30px,3.4vw,42px);line-height:1;letter-spacing:.6px;color:var(--text); }
+.vault-group-sub,
+.vault-group-count { font-family:var(--font-sans);font-size:13px;color:var(--text-dim);font-variant-numeric:tabular-nums; }
+.vault-group-count { margin-left:auto; }
+.vault-skel-group { width:140px;height:38px;margin-bottom:20px; }
+@media (max-width:640px) { .vault-group + .vault-group { margin-top:38px; } }
 
 .movie-card-item { position:relative; }
 .movie-card-item.is-rising { animation:card-rise .46s calc(50ms + var(--i) * 30ms) var(--ease-out) backwards; }
@@ -3864,51 +3868,65 @@ select:focus-visible {
   }
 }
 
-/* ── Phone hero (≤ 640px): the poster is the door, full width, text rising out of its foot ── */
+/* ── Phone hero: a corridor of doors (components/browse/Corridor.tsx) ──────── */
+.corridor { display: none; }
 @media (max-width: 640px) {
   .hero-carousel {
-    --door-h: clamp(340px, min(116vw, 56svh), 520px);
+    --cw: clamp(190px, min(58vw, 30svh), 260px);
+    --ch: calc(var(--cw) * 1.46);
+    --corridor-h: calc(var(--ch) + 84px);
     height: auto !important;
     min-height: unset !important;
     padding-top: 0;
     background: #080808 !important;
     border: none !important;
   }
-  .hero-placeholder,
-  .hero-morph-wrapper {
-    width: 100%;
-    height: auto;
-    margin: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    padding-top: calc(var(--door-h) - 176px);
-  }
-  .door-stage { inset: 0 0 auto; height: var(--door-h); }
-  .hero-vignette,
-  .hero-gradient-left { display: none; }
-  .hero-gradient-bottom {
-    inset: 0 0 auto;
-    height: calc(var(--door-h) + 1px);
-    background: linear-gradient(to top, #080808 1%, rgba(8, 8, 8, .9) 24%, rgba(8, 8, 8, .45) 46%, transparent 68%);
-  }
-  /* One height for every film, so the page below never moves when the slide changes. */
-  .hero-content {
-    position: relative;
-    height: 312px;
-    max-width: none;
-    padding: 0 20px;
-  }
-  .hero-title {
-    font-size: clamp(40px, 12vw, 54px);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .hero-score-row { margin-bottom: 6px; }
-  .hero-meta { margin-bottom: 14px; }
-  .hero-dots { position: relative; inset: auto; justify-content: center; padding: 14px 0 6px; }
+  .hero-morph-wrapper { display: none; }
+  .corridor { display: block; }
+
+  .corridor-track { display:flex; gap:26px; height:var(--corridor-h); margin:0; padding:26px calc(50% - var(--cw) / 2) 0; list-style:none; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; }
+  .corridor-track::-webkit-scrollbar { display:none; }
+  .corridor-stop { position:relative; flex:none; width:var(--cw); height:var(--ch); scroll-snap-align:center; }
+  /* The doorway: the logo's arch, with the frame drawn as two rings round it. */
+  .corridor-door { position:relative; display:block; width:100%; height:100%; overflow:hidden; border-radius:calc(var(--cw) / 2) calc(var(--cw) / 2) 0 0; background:#050505; box-shadow:0 0 0 6px #17110f, 0 0 0 7px rgba(255,255,255,.09); perspective:900px; -webkit-tap-highlight-color:transparent; }
+  .corridor-door:focus-visible { outline:2px solid var(--red); outline-offset:9px; }
+  .corridor-room,
+  .corridor-room img { position:absolute; inset:0; width:100%; height:100%; }
+  .corridor-room img { object-fit:cover; transform:scale(1.12); transition:transform .9s var(--ease-out); }
+  .corridor-leaf { position:absolute; inset:0; display:flex; justify-content:center; padding-top:27%; background:linear-gradient(to right, rgba(0,0,0,.5), transparent 9% 93%, rgba(255,255,255,.07)), linear-gradient(to bottom, #231814, #150f0d 70%, #1d0d0b); transform-origin:0 50%; transition:transform .75s var(--ease-out); }
+  /* Two sunk panels */
+  .corridor-leaf::before,
+  .corridor-leaf::after { content:''; position:absolute; left:15%; right:15%; border:1px solid rgba(0,0,0,.65); box-shadow:inset 0 1px 0 rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.055); background:rgba(0,0,0,.16); }
+  .corridor-leaf::before { top:13%; height:38%; border-radius:999px 999px 0 0; }
+  .corridor-leaf::after { top:57%; bottom:8%; }
+  .corridor-leaf b { position:relative; z-index:1; font-family:var(--font-display); font-size:54px; font-weight:400; line-height:1; color:#c9a673; }
+  .corridor-leaf i { position:absolute; right:6%; top:52.5%; width:9px; height:9px; border-radius:50%; background:#c9a673; }
+  /* Light: a line under a shut door, then across the floor once it opens. */
+  .corridor-spill { position:absolute; top:100%; left:-22%; right:-22%; height:58px; clip-path:polygon(15.3% 0, 84.7% 0, 100% 100%, 0 100%); background:linear-gradient(to bottom, rgba(230,50,50,.62), rgba(230,50,50,.14) 55%, transparent); transform:scaleY(.05); transform-origin:50% 0; opacity:.8; transition:transform .75s var(--ease-out); }
+  .corridor-stop.is-open .corridor-leaf { transform:rotateY(94deg); }
+  .corridor-stop.is-open .corridor-room img { transform:none; }
+  .corridor-stop.is-open .corridor-spill { transform:none; }
+
+  /* One height for every film, so the page below never moves when the door changes. */
+  .corridor-text { display:flex; flex-direction:column; align-items:center; height:282px; padding:0 20px; text-align:center; }
+  .corridor-text .hero-eyebrow { margin-bottom:8px; }
+  .corridor-text .hero-title { font-size:clamp(36px, 10.5vw, 46px); line-height:.95; margin-bottom:10px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .corridor-text .hero-score-row { margin-bottom:6px; }
+  .corridor-text .hero-meta { margin-bottom:16px; }
+  .corridor-text .hero-actions { justify-content:center; }
+  .corridor-text.is-moved { animation:corridor-text .4s var(--ease-out) backwards; }
+
+  /* Loading: the same boxes (app/loading.tsx) */
+  .hero-placeholder { position:relative; width:100%; height:auto; margin:0; padding-top:var(--corridor-h); border:none; border-radius:0; background:transparent; }
+  .hero-placeholder::before { content:''; position:absolute; top:26px; left:calc(50% - var(--cw) / 2); width:var(--cw); height:var(--ch); border-radius:calc(var(--cw) / 2) calc(var(--cw) / 2) 0 0; background:linear-gradient(to bottom, #231814, #150f0d); box-shadow:0 0 0 6px #17110f, 0 0 0 7px rgba(255,255,255,.09); }
+  .hero-placeholder .hero-content { display:flex; flex-direction:column; align-items:center; height:282px; max-width:none; padding:0 20px; }
+}
+@keyframes corridor-text { from { opacity:0; transform:translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .corridor-leaf,
+  .corridor-room img,
+  .corridor-spill { transition:none !important; }
+  .corridor-text.is-moved { animation:none; }
 }
 
 /* ── Movie Detail Layout Revamp ────────────────────────────────────────── */
@@ -6152,74 +6170,62 @@ html { scrollbar-color: #2a2a2a transparent; scrollbar-width: thin; }
 #nprogress .bar { top:56px !important; height:1.5px !important; background:linear-gradient(to right, transparent, #ff6a5a 30%, #ffe3d6) !important; box-shadow:0 0 8px rgba(230,50,50,.9), 0 6px 26px 3px rgba(230,50,50,.5) !important; }
 #nprogress .peg { display:none !important; }
 
-/* ── Tape shelves (components/home/TapeShelf.tsx) ───────────────────────────── */
-.tape-shelf { --h:196px; margin-bottom:30px; }
-.tape-shelf .category-header { margin-bottom:0; }
-.tape-shelf-label { position:relative; margin:0; padding-left:14px; font-family:var(--font-display); font-size:20px; font-weight:400; letter-spacing:.8px; line-height:1; color:var(--text); }
-.tape-shelf-label::before { content:''; position:absolute; left:0; top:1px; bottom:3px; width:4px; border-radius:1px; background:var(--genre); }
-.tape-track { display:flex; align-items:flex-end; gap:2px; height:calc(var(--h) + 34px); padding:34px 48px 0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; cursor:grab; }
-.tape-track::-webkit-scrollbar { display:none; }
-.tape-track.is-dragging { cursor:grabbing; user-select:none; }
-.tape-plank { height:9px; background:linear-gradient(to bottom, #2b2320, #171210 45%, #0b0908); border-top:1px solid rgba(255,255,255,.1); }
-
-.tape { position:relative; flex:none; width:var(--w); height:var(--h); color:var(--text); text-decoration:none; -webkit-tap-highlight-color:transparent; transition:transform .55s var(--spring); }
-.tape-spine { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; overflow:hidden; border-radius:2px 2px 1px 1px; background:linear-gradient(to right, rgba(255,255,255,.1), transparent 14% 82%, rgba(0,0,0,.5)), #15131a; background-color:color-mix(in srgb, var(--genre) 13%, #111); }
-/* Three sticker designs */
-.tape-spine::before { content:''; position:absolute; left:0; right:0; background:var(--genre); }
-.label-0 .tape-spine::before { top:10px; height:5px; box-shadow:0 8px 0 -1px var(--genre), 0 15px 0 -1.75px var(--genre); }
-.label-1 .tape-spine::before { top:0; height:24px; }
-.label-2 .tape-spine::before { top:0; bottom:0; opacity:.3; }
-.tape-title { position:relative; flex:1; min-height:0; margin:36px 0 6px; writing-mode:vertical-rl; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); font-size:17px; letter-spacing:.7px; line-height:1; }
-.label-2 .tape-title { margin-top:14px; }
-.tape-year { position:relative; margin-bottom:8px; font-family:var(--font-sans); font-size:10px; font-weight:600; color:var(--text-dim); }
-.tape-year::before { content:'’'; }
+/* ── Tapes, lying flat (components/ui/TapeStack.tsx) ────────────────────────── */
+.tape-stack { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:4px 14px; margin:0; padding:0; list-style:none; }
+.tape-stack > li { min-width:0; }
+.tape { display:flex; align-items:center; height:42px; margin:0 calc(9px - var(--nudge)) 0 var(--nudge); overflow:hidden; border-radius:2px; border-left:5px solid var(--genre); background:linear-gradient(to bottom, rgba(255,255,255,.075), transparent 12% 84%, rgba(0,0,0,.45)), #15131a; background-color:color-mix(in srgb, var(--genre) 9%, #131313); color:var(--text); text-decoration:none; -webkit-tap-highlight-color:transparent; transition:transform .55s var(--spring), background-color var(--dur); }
+.tape-art { flex:none; width:46px; height:100%; overflow:hidden; background:color-mix(in srgb, var(--genre) 25%, #111); }
+.tape-art img { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 28%; }
+.tape-title { flex:1; min-width:0; padding:0 10px 0 12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-sans); font-size:15px; font-weight:500; }
+.tape-year { flex:none; font-family:var(--font-sans); font-size:12.5px; color:var(--text-dim); font-variant-numeric:tabular-nums; }
+.tape-end { flex:none; min-width:54px; padding:0 12px 0 10px; text-align:right; font-family:var(--font-sans); font-size:12.5px; color:var(--text-dim); }
+.tape-end.is-score { font-family:var(--font-display); font-size:20px; line-height:1; letter-spacing:.3px; color:var(--text); }
 /* Peak gets gold foil; Garbage has been through the machine too often. */
-.tape.is-peak .tape-spine { box-shadow:inset 0 -4px 0 var(--recommend-peak), inset 0 1px 0 var(--recommend-peak); }
-.tape.is-peak .tape-title { color:#ecca86; }
-.tape.is-garbage .tape-spine { filter:saturate(.25) brightness(.75); }
-.tape.is-garbage .tape-title { color:var(--text-dim); }
+.tape.is-peak { box-shadow:inset -3px 0 0 var(--recommend-peak); }
+.tape.is-peak .tape-title,
+.tape.is-peak .tape-end { color:#ecca86; }
+.tape.is-garbage .tape-title { color:#b4b4b4; }
+.tape.is-garbage .tape-art { filter:grayscale(1) brightness(.6); }
+@media (hover:hover) { .tape:hover { transform:translateX(9px); background-color:color-mix(in srgb, var(--genre) 24%, #161616); } }
+.tape:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+/* Box set (film page): the film you're on is pulled out; the dashed slot is films not logged. */
+.tape.is-current { outline:2px solid var(--red); outline-offset:-2px; cursor:default; }
+.tape-slot { display:flex; align-items:center; height:42px; margin-right:9px; padding:0 16px; border:1px dashed var(--border-mid); border-radius:2px; font-family:var(--font-sans); font-size:13px; color:var(--text-dim); }
+.tape-more { display:flex; margin:22px auto 0; }
+.tape-more.is-phone { display:none; }
 
-.tape-cover { position:absolute; top:0; left:100%; width:calc(var(--h) * 2 / 3); height:100%; overflow:hidden; border-radius:0 3px 3px 0; background:color-mix(in srgb, var(--genre) 22%, #111); transform:perspective(700px) rotateY(88deg); transform-origin:0 50%; visibility:hidden; transition:transform .55s var(--spring), visibility 0s .2s; }
-.tape.is-flipped .tape-cover { left:auto; right:100%; border-radius:3px 0 0 3px; transform:perspective(700px) rotateY(-88deg); transform-origin:100% 50%; }
-.tape-cover img { display:block; width:100%; height:100%; object-fit:cover; }
-.tape-cover-info { position:absolute; inset:auto 0 0; display:flex; align-items:baseline; gap:7px; padding:26px 9px 7px; background:linear-gradient(to top, rgba(8,8,8,.94), transparent); font-family:var(--font-sans); font-size:11px; color:var(--text); }
-.tape-cover-score { font-family:var(--font-display); font-size:22px; line-height:1; }
-.tape.is-out { z-index:3; transform:translateY(-16px); }
-.tape.is-out .tape-cover,
-.tape.is-out.is-flipped .tape-cover { visibility:visible; transform:perspective(700px) rotateY(0); transition:transform .55s var(--spring), visibility 0s; box-shadow:0 14px 30px rgba(0,0,0,.65); }
-.tape:focus-visible { outline:none; }
-.tape:focus-visible .tape-spine { outline:2px solid var(--accent); outline-offset:-2px; }
+/* The cover of the tape you're pointing at (home page, wide screens) */
+.tape-preview { display:none; }
+@media (min-width:1100px) {
+  .tape-shelf.has-preview { display:grid; grid-template-columns:minmax(0,1fr) 216px; gap:32px; align-items:start; }
+  .has-preview .tape-preview { display:block; position:sticky; top:84px; }
+}
+.tape-preview img { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:var(--radius); border:1px solid var(--border-mid); }
+.tape-preview p { margin:0; }
+.tape-preview .tape-preview-title { margin-top:14px; font-family:var(--font-display); font-size:26px; line-height:1; letter-spacing:.4px; color:var(--text); }
+.tape-preview .tape-preview-meta,
+.tape-preview .tape-preview-verdict { margin-top:6px; font-family:var(--font-sans); font-size:13px; color:var(--text-dim); }
 @media (max-width:640px) {
-  .tape-shelf { --h:176px; margin-bottom:26px; }
-  .tape-track { padding:30px 24px 0; height:calc(var(--h) + 30px); }
+  .tape,
+  .tape-slot { height:46px; }
+  .tape-stack.is-cut > li:nth-child(n+15) { display:none; }
+  .tape-more,
+  .tape-more.is-phone { display:flex; width:100%; }
 }
 
-/* Phones: the first three shelves, then a way to the rest (components/home/VaultFilter.tsx) */
-.home-more-shelves { display:none; }
+/* Home: subgenre tabs over the stack */
+.home-vault-body .tape-shelf { padding:0 48px; }
+.home-genres { display:flex; flex-wrap:wrap; gap:2px 22px; margin-bottom:22px; padding:0 48px; }
+.home-genre { flex:none; min-height:36px; padding:0; border:0; border-bottom:2px solid transparent; background:none; font-family:var(--font-sans); font-size:14px; color:var(--text-dim); cursor:pointer; transition:color var(--dur), border-color var(--dur); }
+.home-genre:hover { color:var(--text); }
+.home-genre.is-active { color:var(--text); border-bottom-color:var(--genre); }
+.home-genre-count { margin-left:3px; font-size:12px; opacity:.75; font-variant-numeric:tabular-nums; }
+@media (max-width:768px) { .home-vault-body .tape-shelf, .home-genres { padding:0 24px; } }
 @media (max-width:640px) {
-  .home-vault-body:not(.is-filtering) .tape-shelf:nth-of-type(n+4) { display:none; }
-  .home-more-shelves { display:flex;margin:4px 20px 0; }
+  .home-genres { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+  .home-genres::-webkit-scrollbar { display:none; }
+  .home-genre { min-height:44px; }
 }
-
-/* Box set (film page): the film you're on sits proud of the row; dashed gaps are films not logged. */
-.tape.is-current { transform:translateY(-16px);cursor:default; }
-.tape.is-current .tape-spine { outline:2px solid var(--red);outline-offset:-1px; }
-.tape-slot { flex:none;width:33px;height:var(--h);border:1px dashed var(--border-mid);border-bottom:0;border-radius:2px 2px 0 0;background:rgba(255,255,255,.012); }
-.vdetail .tape-shelf { margin-bottom:0; }
-.vdetail .tape-shelf .vdetail-h2 { margin:0; }
-.vdetail .tape-shelf .category-header { padding:0; }
-.vdetail .tape-track { padding-left:0; }
-
-/* The vault as shelves: one plank per row, drawn behind the spines (components/vault/VaultShelf.tsx) */
-.vault-shelf { --h:188px;--lift:32px;--plank:10px;--row:calc(var(--h) + var(--lift) + var(--plank));list-style:none;margin:0;padding:0 10px;display:flex;flex-wrap:wrap;column-gap:2px;background:repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - var(--plank)), rgba(255,255,255,.12) calc(var(--row) - var(--plank)) calc(var(--row) - var(--plank) + 1px), #2b2320 calc(var(--row) - var(--plank) + 1px), #0b0908 var(--row)); }
-.vault-shelf .tape { display:block; }
-.vault-shelf > li { flex:none;padding:var(--lift) 0 var(--plank);height:var(--row); }
-.shelf-tab-label,
-.shelf-tab-sub { writing-mode:vertical-rl;transform:rotate(180deg); }
-.shelf-tab { display:flex;width:44px;flex-direction:row-reverse;align-items:flex-end;justify-content:center;gap:3px; }
-.shelf-tab-label { font-family:var(--font-display);font-size:24px;line-height:1;letter-spacing:.8px;color:var(--red);padding-top:8px; }
-.shelf-tab-sub { font-family:var(--font-sans);font-size:10.5px;color:var(--text-dim);padding-top:8px; }
-@media (max-width:640px) { .vault-shelf { --h:164px;--lift:28px;padding:0 4px; } }
 
 /* ── Hot takes (components/home/HotTakes.tsx) ───────────────────────────────── */
 .takes { margin-bottom:44px; }

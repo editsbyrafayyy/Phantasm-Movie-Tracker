@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useRef, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useState, useRef, useMemo, useSyncExternalStore } from 'react';
 import Link  from 'next/link';
 import { Play } from 'lucide-react';
 import type { HeroSlide } from '@/lib/types';
 import ScoreDial from '@/components/dial/ScoreDial';
 import DoorStage, { type DoorStageHandle } from './DoorStage';
+import Corridor from './Corridor';
 
 interface HeroCarouselProps {
   slides:      HeroSlide[];
@@ -21,7 +22,7 @@ function subscribeMobile(cb: () => void) {
   return () => mq.removeEventListener('change', cb);
 }
 const getMobile = () => window.matchMedia(MOBILE_QUERY).matches;
-/** Unknown on the server: CSS and <picture> pick the phone version, so the same HTML suits both. */
+/** Unknown on the server: both heroes are sent, and CSS and <picture> decide which one shows and loads. */
 const getMobileServer = () => null;
 
 function HeroText({ film, eyebrow, canStream }: { film: HeroSlide; eyebrow: string; canStream: boolean }) {
@@ -70,8 +71,8 @@ export default function HeroCarousel({
   const doorRef = useRef<DoorStageHandle | null>(null);
   const isMobile = useSyncExternalStore(subscribeMobile, getMobile, getMobileServer);
 
+  const toDoor = useCallback((i: number) => { if (i) setMoved(true); setCurrent(i); }, []);
   const backdrops = useMemo(() => slides.map(s => s.backdrop), [slides]);
-  const posters   = useMemo(() => slides.map(s => s.portrait ?? s.backdrop), [slides]);
 
   if (!slides.length) return null;
 
@@ -79,12 +80,18 @@ export default function HeroCarousel({
 
   return (
     <div className="hero-carousel">
+      <div className="corridor">
+        <Corridor slides={slides} active={isMobile === true} onIndex={toDoor} />
+        <div className={`corridor-text${moved ? ' is-moved' : ''}`} key={current}>
+          <HeroText film={film} eyebrow={`My top rated · door ${current + 1} of ${slides.length}`} canStream={canStream} />
+        </div>
+      </div>
+
       <div className="hero-morph-wrapper">
         <DoorStage
           controlRef={doorRef}
           backdrops={backdrops}
-          posters={posters}
-          phone={isMobile}
+          active={isMobile === false}
           index={current}
           onIndex={i => { setMoved(true); setCurrent(i); }}
         />

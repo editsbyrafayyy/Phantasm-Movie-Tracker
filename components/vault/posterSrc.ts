@@ -25,3 +25,10 @@ export function phonePosterUrl(url: string | null): string | null {
     ?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)(?:w\d+|original)\//, '$1w780/')
     .replace(/\._V1_[^/]*\.(jpg|png)$/, '._V1_SX780.$1') ?? null;
 }
+
+/** A sliver of the poster for a tape's label: a few KB each, since hundreds can be on one page. */
+export function tapeArtUrl(url: string | null): string | null {
+  return url
+    ?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)(?:w\d+|original)\//, '$1w154/')
+    .replace(/\._V1_[^/]*\.(jpg|png)$/, '._V1_SX150.$1') ?? null;
+}
