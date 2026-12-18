@@ -3674,12 +3674,15 @@ select:focus-visible {
   }
 }
 
-.door-stage { position:absolute; inset:0; overflow:hidden; cursor:grab; user-select:none; -webkit-user-select:none; touch-action:pan-y; outline:none; }
+.door-stage { position:absolute; inset:0; isolation:isolate; overflow:hidden; cursor:grab; user-select:none; -webkit-user-select:none; touch-action:pan-y; outline:none; }
 .door-stage:active { cursor:grabbing; }
 .door-stage:focus-visible { box-shadow:inset 0 0 0 2px rgba(255,255,255,.7); z-index:2; }
 /* The crop and zoom here are repeated in doorEngine.ts so the canvas lines up with it. */
 .door-still { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; object-position:50% 25%; animation:door-drift 18s linear both; }
 @keyframes door-drift { from { transform:scale(1); } to { transform:scale(1.07); } }
+/* Above the still by z-index, not order: React puts each new still after the canvas. */
+.door-canvas,
+.door-fallback { z-index:1; }
 .door-canvas { position:absolute; inset:0; display:block; visibility:hidden; }
 .door-canvas.is-on { visibility:visible; }
 .door-fallback { animation:none; }
