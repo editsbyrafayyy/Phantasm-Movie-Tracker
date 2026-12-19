@@ -3,11 +3,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Toast, { type ToastType } from '@/components/ui/Toast';
-import ScoreReveal from '@/components/ui/ScoreReveal';
+import Cassette from '@/components/forms/Cassette';
+import TapeIn from '@/components/forms/TapeIn';
 import RatingFormFields, {
   FormSubmitBar, validateRatingForm, type RatingForm, type RatingErrors,
 } from '@/components/forms/RatingFormFields';
+import { VERDICT_SHORT } from '@/components/vault/verdict';
 import { computeTotal } from '@/lib/config';
 import type { OmdbSearchHit } from '@/lib/types';
 
@@ -52,8 +53,10 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
   // Title the current omdbId belongs to — editing away from it drops the match.
   const [matchedTitle, setMatchedTitle] = useState(initialRef ? initialTitle : '');
   const [loading,    setLoading]    = useState(false);
-  const [showReveal, setShowReveal] = useState(false);
-  const [toast,      setToast]      = useState<{ message: string; type: ToastType } | null>(null);
+  /** Where the saved film lives, once it's saved. */
+  const [savedAt,    setSavedAt]    = useState<string | null>(null);
+  /** What the search result showed for the matched film. */
+  const [match,      setMatch]      = useState<{ poster: string | null; year: string | null }>({ poster: null, year: null });
   const [errors,     setErrors]     = useState<RatingErrors>({});
   const [problem,    setProblem]    = useState<string | null>(null);
   const [vaultTitles, setVaultTitles] = useState<VaultTitle[]>([]);
@@ -98,6 +101,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
 
   function handleOmdbSelect(hit: OmdbSearchHit) {
     setMatchedTitle(hit.title);
+    setMatch({ poster: hit.poster, year: hit.year || null });
     setForm(prev => ({ ...prev, title: hit.title, omdbId: hit.imdbID }));
     if (errors.title) setErrors(prev => ({ ...prev, title: undefined }));
   }
@@ -133,20 +137,21 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         setLoading(false);
         return;
       }
-      if (total > 0) {
-        setShowReveal(true);
-      } else {
-        setToast({ message: `"${form.title}" added to your vault.`, type: 'success' });
-        setTimeout(() => router.push('/vault'), 900);
-      }
+      const saved = await res.json().catch(() => null) as { entry?: { id?: string } } | null;
+      const href = saved?.entry?.id ? `/vault/${saved.entry.id}` : '/vault';
+      router.prefetch(href);
+      setSavedAt(href);
     } catch {
       setProblem('Could not reach the server. Check your connection and try again.');
       setLoading(false);
     }
   }
 
+  const shown = form.omdbId ? match : { poster: null, year: null };
+  const tape = <Cassette form={form} total={total} poster={shown.poster} year={shown.year} />;
+
   return (
-    <form onSubmit={handleSubmit} className="movie-form" noValidate>
+    <form onSubmit={handleSubmit} className="movie-form has-tape" noValidate>
       <RatingFormFields
         form={form}
         errors={errors}
@@ -163,19 +168,14 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         )}
       />
 
+      <div className="label-maker">{tape}</div>
+
       <FormSubmitBar total={total} loading={loading} label="Add to vault" problem={problem} />
 
-      {toast && (
-        <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
-      )}
-
-      {showReveal && (
-        <ScoreReveal
-          total={total}
-          title={form.title}
-          recommend={form.recommend}
-          onDone={() => router.push('/vault')}
-        />
+      {savedAt && (
+        <TapeIn title={form.title} reading={total > 0 ? total.toFixed(2) : form.recommend ? VERDICT_SHORT[form.recommend] : 'Logged'} onDone={() => router.push(savedAt)}>
+          {tape}
+        </TapeIn>
       )}
     </form>
   );

@@ -4,7 +4,7 @@ import { useState, Suspense, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
-import AjarMark from '@/components/brand/AjarMark';
+import LockedDoor from '@/components/brand/LockedDoor';
 
 /** Fetched when someone starts signing in: every page preloads this one for its Sign in link. */
 const loadSupabase = () => import('@/lib/supabase/client');
@@ -29,6 +29,7 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error,    setError]    = useState('');
   const [loading,  setLoading]  = useState(false);
+  const [opening,  setOpening]  = useState(false);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -66,15 +67,16 @@ function LoginForm() {
 
     // Full page reload instead of client-side router.push — ensures the
     // newly-set auth cookie is actually sent with the next request.
-    window.location.href = next;
+    // It waits for the door, which is open by then.
+    setOpening(true);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => { window.location.href = next; }, calm ? 0 : 750);
   }
 
   return (
     <section className="login-page">
       <div className="login-container">
-        <div className="login-mark">
-          <AjarMark size={88} live />
-        </div>
+        <LockedDoor state={opening ? 'open' : loading ? 'trying' : error ? 'wrong' : 'shut'} />
         {/* Headline */}
         <PageHeader
           title="Sign in"

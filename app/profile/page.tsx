@@ -80,7 +80,9 @@ export default async function ProfilePage() {
     <div className="profile-page page-container">
       <h1 className="sr-only">Profile</h1>
 
-      <section className="profile-hero" aria-label="Account">
+      <section className="profile-hero casefile" aria-label="Account">
+        <span className="casefile-tab" aria-hidden="true">Case file</span>
+        <span className="casefile-cover" aria-hidden="true"><em>Confidential</em></span>
         <div className="profile-user-header">
           <ProfileAvatar profile={typedProfile} />
           <div className="profile-info">

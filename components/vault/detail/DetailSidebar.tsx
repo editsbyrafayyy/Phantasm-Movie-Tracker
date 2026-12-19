@@ -1,6 +1,5 @@
 import type { Entry } from '@/lib/types';
 import type { VerdictContext } from '@/lib/related';
-import { scoresOf } from '@/lib/dial';
 import ScoreBreakdown from './ScoreBreakdown';
 import VerdictPanel from './VerdictPanel';
 import { VERDICT_SHORT, verdictColor, type Verdict } from '../verdict';
@@ -12,13 +11,11 @@ interface DetailSidebarProps {
   context:  VerdictContext | null;
   /** The viewer owns this rating. */
   mine:     boolean;
-  compare?: (number | null)[] | null;
 }
 
-/** The rating in detail: the Dial when there's a score, where the verdict sits when there isn't. Then IMDb's view. */
-export default function DetailSidebar({ entry, context, mine, compare = null }: DetailSidebarProps) {
+/** Beside a film without a full score: where its verdict sits in the vault, then IMDb's view. Scored films get the Autopsy. */
+export default function DetailSidebar({ entry, context, mine }: DetailSidebarProps) {
   const { movie } = entry;
-  const scored = !!scoresOf(entry);
   const imdb = movie.imdb_rating ? Number(movie.imdb_rating) : null;
   const who = mine ? 'Your' : 'My';
   const added = entry.created_at ? ADDED_FMT.format(new Date(entry.created_at)) : null;
@@ -26,9 +23,8 @@ export default function DetailSidebar({ entry, context, mine, compare = null }: 
 
   return (
     <aside className="vdetail-side" aria-label="Rating">
-      {scored ? <ScoreBreakdown entry={entry} compare={compare} />
-        : context && entry.recommend ? <VerdictPanel verdict={entry.recommend as Verdict} subgenre={entry.subgenre} context={context} />
-        : <ScoreBreakdown entry={entry} />}
+      {context && entry.recommend ? <VerdictPanel verdict={entry.recommend as Verdict} subgenre={entry.subgenre} context={context} />
+        : <ScoreBreakdown />}
 
       {imdb && (hasTotal || entry.recommend) && (
         <dl className="vdetail-versus">

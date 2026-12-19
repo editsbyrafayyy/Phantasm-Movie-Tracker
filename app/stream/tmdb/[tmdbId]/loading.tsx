@@ -1,3 +1,5 @@
+import HeroPoster from '@/components/vault/detail/HeroPoster';
+
 /** Skeleton for the TMDB title page — same boxes, in the same places, as StreamDetailV3. */
 export default function StreamDetailLoading() {
   return (
@@ -6,6 +8,8 @@ export default function StreamDetailLoading() {
         <div className="vdetail-hero-shade" aria-hidden="true" />
         <div className="vdetail-hero-inner" aria-hidden="true">
           <div className="skeleton vdetail-skel-back" />
+          <div className="vdetail-hero-row">
+          <HeroPoster />
           <div className="vdetail-hero-body">
             <div className="skeleton vdetail-skel-title" />
             <div className="skeleton vdetail-skel-meta" />
@@ -15,6 +19,7 @@ export default function StreamDetailLoading() {
               <div className="skeleton vdetail-skel-btn" />
               <div className="skeleton vdetail-skel-btn" />
             </div>
+          </div>
           </div>
         </div>
       </div>

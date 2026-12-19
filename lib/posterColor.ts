@@ -68,3 +68,14 @@ export async function extractDominantColor(src: string): Promise<string | null> 
     img.src = src;
   });
 }
+
+/** The same hue as a light would throw it: strong and mid-bright. Greys and failures come out house red. */
+export function vivid(rgb: string | null): string {
+  const m = rgb?.match(/(\d+),\s*(\d+),\s*(\d+)/);
+  if (!m) return '#e63232';
+  const [r, g, b] = [+m[1] / 255, +m[2] / 255, +m[3] / 255];
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d < .035) return '#e63232';
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return `hsl(${Math.round(h * 60)} 78% 52%)`;
+}

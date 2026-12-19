@@ -12,6 +12,8 @@ import CastRow from '@/components/vault/detail/CastRow';
 import BoxSet from '@/components/vault/detail/BoxSet';
 import TapeStack from '@/components/ui/TapeStack';
 import DetailSidebar from '@/components/vault/detail/DetailSidebar';
+import Autopsy from '@/components/vault/detail/Autopsy';
+import { scoresOf } from '@/lib/dial';
 import { extractDominantColor } from '@/lib/posterColor';
 import type { RelatedFilms } from '@/lib/related';
 import type { Entry } from '@/lib/types';
@@ -29,8 +31,8 @@ interface MovieDetailV3Props {
   entry:            Entry;
   /** Similar films, the franchise box set, shared cast and where the verdict sits (server-computed). */
   related:          RelatedFilms;
-  /** /vault shows the vault this film belongs to, so names can link to a search of it. */
-  searchable:       boolean;
+  /** Which vault searches from this page look in, as a query: '' for the only one the viewer sees. */
+  vaultOf:          '' | 'of=owner&' | 'of=mine&';
   isOwner:          boolean;
   isSiteOwner?:     boolean;
   canStream:        boolean;
@@ -40,12 +42,15 @@ interface MovieDetailV3Props {
 
 type ToastState = { message: string; type: ToastType; onUndo?: () => void } | null;
 
-export default function MovieDetailV3({ entry, related, searchable, isOwner, isSiteOwner = false, canStream, viewerEntry = null }: MovieDetailV3Props) {
+export default function MovieDetailV3({ entry, related, vaultOf, isOwner, isSiteOwner = false, canStream, viewerEntry = null }: MovieDetailV3Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const from = searchParams.get('from') || '/vault';
+  // A friend can see two vaults, so "back" has to name the one this film is in.
+  const asked = searchParams.get('from') || '/vault';
+  const from = asked === '/vault' && vaultOf ? `/vault?${vaultOf.slice(0, -1)}` : asked;
   const { movie } = entry;
   const title = movie.title ?? 'Unknown';
+  const scored = !!scoresOf(entry);
 
   const [confirming, setConfirming]   = useState(false);
   const [deleting, setDeleting]       = useState(false);
@@ -182,8 +187,9 @@ export default function MovieDetailV3({ entry, related, searchable, isOwner, isS
       <DetailHero
         entry={entry}
         backHref={from}
-        byDirector={searchable ? related.byDirector : 0}
-        backLabel={from === '/vault' ? 'Back to vault' : 'Back'}
+        byDirector={related.byDirector}
+        vaultOf={vaultOf}
+        backLabel={from.startsWith('/vault') ? 'Back to vault' : 'Back'}
         actions={
           <DetailActions
             entry={entry}
@@ -203,7 +209,7 @@ export default function MovieDetailV3({ entry, related, searchable, isOwner, isS
         }
       />
 
-      <div className="vdetail-body">
+      <div className={`vdetail-body${scored ? ' is-scored' : ''}`}>
         <div className="vdetail-top">
           {entry.notes && (
             <figure className="vdetail-note">
@@ -222,11 +228,13 @@ export default function MovieDetailV3({ entry, related, searchable, isOwner, isS
           />
         </div>
 
-        <DetailSidebar entry={entry} context={related.context} mine={isOwner} compare={viewerEntry?.scores ?? null} />
+        {scored
+          ? <Autopsy entry={entry} mine={isOwner} compare={viewerEntry?.scores ?? null} viewerTotal={viewerEntry?.total ?? null} />
+          : <DetailSidebar entry={entry} context={related.context} mine={isOwner} />}
 
         <div className="vdetail-rest">
           {related.franchise && <BoxSet {...related.franchise} currentId={entry.id} />}
-          <CastRow cast={movie.cast_list} elsewhere={searchable ? related.elsewhere : undefined} />
+          <CastRow cast={movie.cast_list} elsewhere={related.elsewhere} vaultOf={vaultOf} />
           {related.similar.length > 0 && (
             <section className="vdetail-section">
               <h2 className="vdetail-h2">More like this</h2>

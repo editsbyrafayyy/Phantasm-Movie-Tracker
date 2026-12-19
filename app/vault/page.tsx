@@ -7,6 +7,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getOwnerEntries } from '@/lib/data';
 import MovieGrid from '@/components/vault/MovieGrid';
 import { VaultSkeleton } from '@/components/vault/VaultSkeleton';
+import VaultSwitch from '@/components/vault/VaultSwitch';
 import PageHeader from '@/components/ui/PageHeader';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { scoresOf } from '@/lib/dial';
@@ -65,14 +66,19 @@ function toGridEntry(row: GridRow): VaultGridEntry {
   };
 }
 
-async function VaultContent() {
+const OWNER = process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy';
+
+async function VaultContent({ of }: { of?: string }) {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
   const savedView: VaultView = (await cookies()).get(VIEW_COOKIE)?.value === 'shelf' ? 'shelf' : 'wall';
 
   let entries: VaultGridEntry[];
+  // Friends can look at two vaults: theirs and mine. The owner only has the one.
+  const isFriend = !!user && !!process.env.OWNER_USER_ID && user.id !== process.env.OWNER_USER_ID;
+  const showOwner = !user || (isFriend && of === 'owner');
 
-  if (!user) {
+  if (showOwner) {
     // Guests see the owner's showcase (cached, no per-request DB hit).
     if (!process.env.OWNER_USER_ID) {
       return (
@@ -107,17 +113,32 @@ async function VaultContent() {
     entries = ((data ?? []) as unknown as GridRow[]).map(toGridEntry);
   }
 
-  if (user && entries.length === 0) return <VaultOnboarding />;
+  const switcher = isFriend ? <VaultSwitch owner={OWNER} showing={showOwner ? 'owner' : 'mine'} /> : undefined;
+  if (!entries.length && !showOwner) return <VaultOnboarding actions={switcher} />;
+  // The owner's vault is never really empty: the films failed to load.
+  if (!entries.length) {
+    return (
+      <div className="vault-content vault-head">
+        <PageHeader title={`${OWNER}’s`} accent="vault" actions={switcher} />
+        <div className="empty-state" role="alert">
+          <p className="empty-state-title">Could not load the vault</p>
+          <p className="empty-state-body">Refresh the page to try again.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
       <div className="vault-content vault-head">
         <PageHeader
-          title="The Vault"
+          title={isFriend ? (showOwner ? `${OWNER}’s` : 'Your') : 'The Vault'}
+          accent={isFriend ? 'vault' : undefined}
+          actions={switcher}
           eyebrow={`${entries.length} film${entries.length === 1 ? '' : 's'} logged`}
         />
       </div>
-      <MovieGrid entries={entries} savedView={savedView} />
+      <MovieGrid key={showOwner ? 'owner' : 'mine'} entries={entries} savedView={savedView} of={isFriend ? (showOwner ? 'owner' : 'mine') : undefined} />
     </>
   );
 }
@@ -129,11 +150,11 @@ const ONBOARD_STEPS = [
 ];
 
 /** A member's first visit: what the vault is for and where to start. */
-function VaultOnboarding() {
+function VaultOnboarding({ actions }: { actions?: React.ReactNode }) {
   return (
     <>
       <div className="vault-content vault-head">
-        <PageHeader title="Your" accent="vault" eyebrow="Nothing rated yet" subtitle="Anything you rate ends up here. Your stats show up on your profile once there’s enough to work with." />
+        <PageHeader title="Your" accent="vault" actions={actions} eyebrow="Nothing rated yet" subtitle="Anything you rate ends up here. Your stats show up on your profile once there’s enough to work with." />
       </div>
       <div className="vault-content">
         <ol className="vault-onboard">
@@ -153,11 +174,12 @@ function VaultOnboarding() {
   );
 }
 
-export default function VaultPage() {
+export default async function VaultPage({ searchParams }: { searchParams: Promise<{ of?: string }> }) {
+  const { of } = await searchParams;
   return (
     <div className="vault-page">
-      <Suspense fallback={<VaultSkeleton count={15} />}>
-        <VaultContent />
+      <Suspense key={of ?? ''} fallback={<VaultSkeleton count={15} />}>
+        <VaultContent of={of} />
       </Suspense>
     </div>
   );

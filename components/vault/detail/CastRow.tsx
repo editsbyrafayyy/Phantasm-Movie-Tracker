@@ -17,7 +17,7 @@ function parseCast(item: CastItem): { name: string; character: string | null; pr
  * Horizontal cast strip (cached TMDB cast on the movie row). `elsewhere`: how many other films in
  * the vault each name is in; those names link to a vault search for them.
  */
-export default function CastRow({ cast, elsewhere }: { cast: Movie['cast_list']; elsewhere?: Record<string, number> }) {
+export default function CastRow({ cast, elsewhere, vaultOf = '' }: { cast: Movie['cast_list']; elsewhere?: Record<string, number>; vaultOf?: string }) {
   if (!cast || cast.length === 0) return null;
   return (
     <section className="vdetail-section" aria-labelledby="detail-cast-heading">
@@ -45,7 +45,7 @@ export default function CastRow({ cast, elsewhere }: { cast: Movie['cast_list'];
           return (
             <li key={`${name}-${i}`}>
               {more > 0
-                ? <Link href={`/vault?q=${encodeURIComponent(name)}`} prefetch={false} className="cast-card is-link">{card}</Link>
+                ? <Link href={`/vault?${vaultOf}q=${encodeURIComponent(name)}`} prefetch={false} className="cast-card is-link">{card}</Link>
                 : <div className="cast-card">{card}</div>}
             </li>
           );

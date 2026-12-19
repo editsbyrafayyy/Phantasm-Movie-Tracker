@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
 import Link    from 'next/link';
-import HeroBackground from '@/components/HeroBackground';
 import HeroCarousel   from '@/components/browse/HeroCarousel';
 import CategoryRow from '@/components/browse/CategoryRow';
 import VaultFilter    from '@/components/home/VaultFilter';
@@ -91,8 +90,6 @@ export default async function HomePage() {
 
   return (
     <div className="browse-page home-page">
-      <HeroBackground />
-
       <HeroCarousel
         slides={slides}
         canStream={!!user}
@@ -126,15 +123,6 @@ export default async function HomePage() {
       )}
 
       {user?.id !== process.env.OWNER_USER_ID && <DareSection />}
-
-      {peak.length > 0 && (
-        <CategoryRow
-          label="Rated Peak"
-          heading={{ title: 'Rated', accent: 'peak', subtitle: 'The highest verdict I give out. Not many films get it.' }}
-          entries={toCards(peak.slice(0, 15))}
-          lazy
-        />
-      )}
 
       {takes.length > 0 && <HotTakes takes={takes} />}
 

@@ -9,6 +9,7 @@ import MoodPanel from './MoodPicker';
 import GenreRail, { GenreChips } from './GenreRail';
 import BrowseToolbar from './BrowseToolbar';
 import BrowseResults from './BrowseResults';
+import Static from './Static';
 import { getGenreConfig } from './browseGenres';
 import { useBrowseFeed } from './useBrowseFeed';
 
@@ -75,6 +76,7 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
         <MoodPanel id={moodPanelId} open={moodOpen} onClose={closeMood} />
 
         <div className="browse-results-wrap">
+          <Static channel={`${feed.mediaType}|${feed.genre ?? ''}`} busy={feed.swapping || feed.initialLoading} quiet={!!trimmedSearch} />
           <BrowseResults
             movies={feed.movies}
             mediaType={feed.moviesType}

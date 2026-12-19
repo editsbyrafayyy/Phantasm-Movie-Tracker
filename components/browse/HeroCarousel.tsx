@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useState, useRef, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from 'react';
 import Link  from 'next/link';
 import { Play } from 'lucide-react';
 import type { HeroSlide } from '@/lib/types';
 import ScoreDial from '@/components/dial/ScoreDial';
 import DoorStage, { type DoorStageHandle } from './DoorStage';
 import Corridor from './Corridor';
+import { extractDominantColor, vivid } from '@/lib/posterColor';
+import { tapeArtUrl } from '@/components/vault/posterSrc';
 
 interface HeroCarouselProps {
   slides:      HeroSlide[];
@@ -60,6 +62,24 @@ function HeroText({ film, eyebrow, canStream }: { film: HeroSlide; eyebrow: stri
   );
 }
 
+/** Light from the open door, in the film's own colour, spilling out from under the hero onto the page. */
+function DoorLight({ film }: { film: HeroSlide }) {
+  const [lights, setLights] = useState<{ id: string; color: string }[]>([]);
+  const art = tapeArtUrl(film.poster);
+  useEffect(() => {
+    let alive = true;
+    (art ? extractDominantColor(art) : Promise.resolve(null)).then(rgb => {
+      if (alive) setLights(l => [...l.filter(x => x.id !== film.id).slice(-1), { id: film.id, color: vivid(rgb) }]);
+    });
+    return () => { alive = false; };
+  }, [art, film.id]);
+  return (
+    <div className="door-light" aria-hidden="true">
+      {lights.map(l => <span key={l.id} style={{ '--light': l.color } as React.CSSProperties} />)}
+    </div>
+  );
+}
+
 export default function HeroCarousel({
   slides,
   canStream,
@@ -80,6 +100,7 @@ export default function HeroCarousel({
 
   return (
     <div className="hero-carousel">
+      <DoorLight film={film} />
       <div className="corridor">
         <Corridor slides={slides} active={isMobile === true} onIndex={toDoor} />
         <div className={`corridor-text${moved ? ' is-moved' : ''}`} key={current}>

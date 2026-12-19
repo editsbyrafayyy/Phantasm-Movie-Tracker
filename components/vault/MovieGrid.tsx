@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Copy, LayoutGrid, ListChecks, Rows3 } from 'lucide-react';
 import MovieCard from './MovieCard';
 import VaultShelf from './VaultShelf';
+import StripLight from './StripLight';
 import { groupFilms, parseVaultQuery, vaultQuery, type VaultView } from './vaultQuery';
 import { VIEW_COOKIE } from './viewCookie';
 import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState } from './VaultFilters';
@@ -13,12 +14,15 @@ import SubgenreDistributionBar from './SubgenreDistributionBar';
 import Toast from '@/components/ui/Toast';
 import { DialInspectorProvider } from '@/components/dial/DialInspector';
 import { returnPlace, savePlace, vaultHref } from '@/lib/vaultReturn';
+import { inFlight, land } from '@/lib/flight';
 import type { VaultGridEntry } from '@/lib/types';
 
 interface MovieGridProps {
   entries:   VaultGridEntry[];
   /** The view this browser used last. */
   savedView: VaultView;
+  /** Whose vault this is, kept in the address for friends who can see two. */
+  of?:       string;
 }
 
 // ── Progressive rendering ─────────────────────────────────────────────────────
@@ -40,14 +44,14 @@ const VIEWS = [
   { id: 'shelf', label: 'Tapes', Icon: Rows3 },
 ] as const;
 
-export default function MovieGrid({ entries, savedView }: MovieGridProps) {
+export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
   const searchParams = useSearchParams();
   const urlQuery = searchParams.toString();
   const urlView = (q: string): VaultView | null => (new URLSearchParams(q).get('view') === 'shelf' ? 'shelf' : null);
 
   const [filters, setFilters] = useState<VaultFilterState>(() => parseVaultQuery(searchParams));
   const [view, setView] = useState<VaultView>(() => urlView(urlQuery) ?? savedView);
-  const query = vaultQuery(filters, view);
+  const query = vaultQuery(filters, view, of);
 
   // The state leads and the URL follows. When the URL changes and we didn't write it (a link, the
   // navbar), the state follows instead.
@@ -84,6 +88,9 @@ export default function MovieGrid({ entries, savedView }: MovieGridProps) {
     if (!place) return;
     const go = () => window.scrollTo({ top: place.y, behavior: 'instant' });
     go();
+    // The film you were on settles back into its card.
+    const back = inFlight();
+    if (back) land(document.querySelector<HTMLElement>(`a.movie-card[href^="/vault/${back.id}"] .movie-card-poster`), back.id);
     const id = requestAnimationFrame(go);   // after the router's own scroll handling
     return () => cancelAnimationFrame(id);
   }, [place]);
@@ -240,7 +247,12 @@ export default function MovieGrid({ entries, savedView }: MovieGridProps) {
             }}
           >
             {groups.map((g, gi) => (
-              <section key={g.key} className="vault-group" aria-label={g.label || 'Films'}>
+              <section
+                key={g.key}
+                className={`vault-group${sort === 'verdict' && g.films[0]?.recommend ? ` is-${g.films[0].recommend.toLowerCase()}` : ''}`}
+                aria-label={g.label || 'Films'}
+              >
+                {g.label && <StripLight dying={sort === 'verdict' && g.films[0]?.recommend === 'Garbage'} />}
                 {g.label && (
                   <h2 className="vault-group-head">
                     <span className="vault-group-label">{g.label}</span>

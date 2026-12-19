@@ -5,6 +5,8 @@ import PageHeader      from '@/components/ui/PageHeader';
 import CalendarHeatmap from '@/components/stats/CalendarHeatmap';
 import YearCard        from '@/components/profile/stats/YearCard';
 import TopTenRow       from '@/components/profile/stats/TopTenRow';
+import EvidenceBoard   from '@/components/profile/stats/EvidenceBoard';
+import { evidence }    from '@/lib/evidence';
 import HotTakes        from '@/components/profile/stats/HotTakes';
 import HabitsCard      from '@/components/profile/stats/HabitsCard';
 import VerdictBar      from '@/components/profile/stats/VerdictBar';
@@ -26,6 +28,7 @@ export const metadata: Metadata = {
 export default async function TastePage() {
   const entries = (await getOwnerEntries()) as unknown as Entry[];
   const stats = computeProfileStats(entries);
+  const exhibits = evidence(entries);
 
   const headline = [
     { label: 'Films in the vault', value: stats.logged },
@@ -57,9 +60,12 @@ export default async function TastePage() {
             <VerdictBar verdicts={stats.verdicts} />
           </section>
 
+          <EvidenceBoard exhibits={exhibits} />
+
           <section className="profile-section" aria-label="Statistics">
             <div className="profile-grid">
-              <TopTenRow films={stats.topRated} series={stats.topSeries} voice="me" />
+              {/* The films are on the board; this is only here once a series has been scored. */}
+              <TopTenRow films={exhibits.length < 3 ? stats.topRated : []} series={stats.topSeries} voice="me" />
               <HotTakes above={stats.hotTakes.above} below={stats.hotTakes.below} voice="me" />
               <SubgenreCard data={stats.subgenres} />
               <CategoryCard data={stats.categories} voice="me" />

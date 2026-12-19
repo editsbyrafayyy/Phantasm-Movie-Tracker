@@ -14,7 +14,7 @@ interface Tab { href: string; label: string; icon: IconComponent; primary?: bool
 // Max 5 tabs. Profile lives in the avatar menu (StreamRail).
 const MEMBER_TABS: Tab[] = [
   { href: '/',          label: 'Home',        icon: HauntedHouse },
-  { href: '/vault',     label: 'My Vault',    icon: Coffin },
+  { href: '/vault',     label: 'Vault',       icon: Coffin },
   { href: '/add',       label: 'Log Film',    icon: Plus, primary: true },
   { href: '/watchlist', label: 'Watch Later', icon: Gravestone },
   { href: '/stream',    label: 'Stream',      icon: WatchingEye },

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { User, LogOut, ChevronDown } from 'lucide-react';
+import { User, LogOut, ChevronDown, Skull } from 'lucide-react';
 import ToastHistoryModal from '@/components/ui/ToastHistoryModal';
 import { useAuth } from '@/components/layout/AuthProvider';
 import AjarMark from '@/components/brand/AjarMark';
@@ -19,7 +19,8 @@ const GUEST_LINKS: NavItem[] = [
 
 const MEMBER_LINKS: NavItem[] = [
   { href: '/',          label: 'Home' },
-  { href: '/vault',     label: 'My Vault' },
+  { href: '/vault',     label: 'Vault' },
+  { href: '/taste',     label: 'Taste' },
   { href: '/stream',    label: 'Stream' },
   { href: '/watchlist', label: 'Watch Later' },
   { href: '/add',       label: 'Log Film' },
@@ -129,6 +130,10 @@ export default function StreamRail() {
                     <Link href="/profile" className="navbar-dropdown-item" role="menuitem" onClick={closeMenu}>
                       <User size={16} aria-hidden="true" />
                       Profile
+                    </Link>
+                    <Link href="/taste" className="navbar-dropdown-item" role="menuitem" onClick={closeMenu}>
+                      <Skull size={16} aria-hidden="true" />
+                      Rafayyy&rsquo;s taste
                     </Link>
                     <button
                       type="button"

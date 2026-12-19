@@ -4,12 +4,15 @@ import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Play, Plus, Star } from 'lucide-react';
 import { backdropZoom, fadeUp } from '@/lib/motion';
 import { extractDominantColor } from '@/lib/posterColor';
 import type { TmdbMovieDetail } from '@/lib/tmdb';
 import CastRow from '@/components/vault/detail/CastRow';
+import { cameFrom } from '@/lib/flight';
+import HeroPoster from '@/components/vault/detail/HeroPoster';
+import { gridPosterUrl } from '@/components/vault/posterSrc';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
@@ -91,6 +94,7 @@ export default function StreamDetailV3({
   today: serverToday = '',
   canStream = false,
 }: StreamDetailV3Props) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const from = safeBackHref(searchParams.get('from'));
 
@@ -189,13 +193,24 @@ export default function StreamDetailV3({
           <div className="vdetail-hero-media vdetail-hero-fallback" />
         )}
         <div className="vdetail-hero-shade" aria-hidden="true" />
+        <div className="projector" aria-hidden="true"><span className="projector-beam" /><span className="projector-dust" /></div>
 
         <div className="vdetail-hero-inner">
-          <Link href={from} className="vdetail-back">
+          <Link
+            href={from}
+            className="vdetail-back"
+            onClick={e => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || !cameFrom(from.split('?')[0])) return;
+              e.preventDefault();
+              router.back();
+            }}
+          >
             <ArrowLeft size={16} aria-hidden="true" />
             {from === '/stream' ? 'Back to stream' : 'Back'}
           </Link>
 
+          <div className="vdetail-hero-row">
+          <HeroPoster id={`tmdb/${movie.id}`} src={gridPosterUrl(posterUrl)} />
           <motion.div className="vdetail-hero-body" variants={fadeUp} initial="initial" animate="animate">
             <h1 className="vdetail-title">{title}</h1>
 
@@ -212,7 +227,7 @@ export default function StreamDetailV3({
                     {meta.length > 0 && <span className="vdetail-sep" aria-hidden="true">·</span>}
                     <span className="vdetail-imdb">
                       <Star size={14} fill="currentColor" aria-hidden="true" />
-                      {rating.toFixed(1)}
+                      {rating.toFixed(1)}{' '}
                       <span className="vdetail-imdb-src">TMDB</span>
                     </span>
                   </>
@@ -265,6 +280,7 @@ export default function StreamDetailV3({
               )}
             </div>
           </motion.div>
+          </div>
         </div>
       </header>
 

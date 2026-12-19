@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 import { logToastEvent } from '@/components/ui/ToastHistoryModal';
@@ -54,7 +55,9 @@ export default function Toast({ message, type, onDismiss, onUndo, undoLabel = 'U
 
   useEffect(() => () => { if (exitTimerRef.current) clearTimeout(exitTimerRef.current); }, []);
 
-  return (
+  // On the body: inside a card that's dimmed or in perspective it would dim, or sit in the card.
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <div
       className={`toast toast-${type}${visible ? ' toast-visible' : ''}`}
       role={type === 'error' ? 'alert' : 'status'}
@@ -80,6 +83,7 @@ export default function Toast({ message, type, onDismiss, onUndo, undoLabel = 'U
       <button type="button" className="toast-dismiss" onClick={dismiss} aria-label="Dismiss notification">
         <X size={14} aria-hidden="true" />
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }

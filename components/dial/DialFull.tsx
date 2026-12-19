@@ -15,11 +15,12 @@ interface DialFullProps {
   play?:    'view' | 'mount' | 'none';
   /** Hover/tap a segment to pull it out and read it in the centre. */
   interactive?: boolean;
+  /** Pieces sit well away from each other, with long leaders to their labels (the film page). */
+  apart?:   boolean;
   className?: string;
 }
 
 const { R0, R1, GAP } = DIAL;
-const OUT = 5;          // sockets sit exploded this far out from the centre
 const PULL = 4;         // a selected segment slides out this much further
 const T = 1050;         // one turn of the sweep, ms
 const f3 = (n: number) => +n.toFixed(3);
@@ -34,8 +35,10 @@ const fmt = (n: number | null) => (n === null ? '–' : String(+n.toFixed(2)));
  * total counts up. Works with a mouse (hover) and on touch (tap a segment; tap elsewhere to reset).
  */
 export default function DialFull({
-  scores, bonus, total, label = 'Score', compare = null, play = 'view', interactive = true, className,
+  scores, bonus, total, label = 'Score', compare = null, play = 'view', interactive = true, apart = false, className,
 }: DialFullProps) {
+  const OUT = apart ? 13 : 5;        // sockets sit exploded this far out from the centre
+  const LEAD = apart ? 74 : 61;      // where the leader to each label ends
   const svgRef = useRef<SVGSVGElement>(null);
   const pointerType = useRef('mouse');
   const [p, setP] = useState(play === 'none' ? 1 : 0);
@@ -60,10 +63,10 @@ export default function DialFull({
     if (play === 'mount') { run(); return () => cancelAnimationFrame(raf); }
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) { io.disconnect(); run(); }
-    }, { threshold: .9, rootMargin: '0px 0px -72px 0px' });   // wholly on screen, clear of the mobile tab bar
+    }, { threshold: apart ? .45 : .9, rootMargin: '0px 0px -72px 0px' });   // on screen, clear of the mobile tab bar (the film page's is wider than a phone)
     io.observe(svg);
     return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, [play]);
+  }, [play, apart]);
 
   // Tap anywhere else to put the segment back.
   useEffect(() => {
@@ -87,8 +90,8 @@ export default function DialFull({
   return (
     <svg
       ref={svgRef}
-      className={`dialx${sel !== null ? ' has-sel' : ''}${compare ? ' has-compare' : ''}${interactive ? ' is-interactive' : ''}${className ? ` ${className}` : ''}`}
-      viewBox="-46 -24 212 166"
+      className={`dialx${sel !== null ? ' has-sel' : ''}${compare ? ' has-compare' : ''}${interactive ? ' is-interactive' : ''}${apart ? ' is-apart' : ''}${className ? ` ${className}` : ''}`}
+      viewBox={apart ? '-58 -36 236 190' : '-46 -24 212 166'}
       role="img"
       aria-label={aria}
       onPointerDown={e => { pointerType.current = e.pointerType; }}
@@ -107,7 +110,7 @@ export default function DialFull({
         const cmp = compare ? compare[i] : null;
         const cmpFrac = cmp === null || cmp === undefined ? 0 : clamp(cmp / m.max);
 
-        const [lx1, ly1] = polar(60, 60, R1 + OUT + 1.5, m.mid), [lx2, ly2] = polar(60, 60, 61, m.mid);
+        const [lx1, ly1] = polar(60, 60, R1 + OUT + 1.5, m.mid), [lx2, ly2] = polar(60, 60, LEAD, m.mid);
         const side = Math.abs(m.ox) < .2 ? 'middle' : m.ox > 0 ? 'start' : 'end';
         const tx = lx2 + (side === 'start' ? 2.5 : side === 'end' ? -2.5 : 0);
         const ty = m.oy < -.35 ? ly2 - 10 : m.oy > .35 ? ly2 + 7 : ly2 - 2;

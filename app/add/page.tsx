@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function AddMoviePage() {
   return (
-    <div className="page-container form-page">
+    <div className="page-container form-page is-wide">
       <PageHeader
         title="Log"
         accent="a film"

@@ -8,6 +8,7 @@ import StarField        from '@/components/StarField';
 import GlobalShortcuts  from '@/components/layout/GlobalShortcuts';
 import MobileBottomNav  from '@/components/layout/MobileBottomNav';
 import WatchProgressTracker from '@/components/stream/WatchProgressTracker';
+import PageMotion       from '@/components/layout/PageMotion';
 import TabAwayTitle     from '@/components/layout/TabAwayTitle';
 
 // Variable font (no `weight`): Google can serve static Inter weights as
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <GlobalShortcuts />
           <WatchProgressTracker />
           <TabAwayTitle />
+          <PageMotion />
         </AuthProvider>
       </body>
     </html>

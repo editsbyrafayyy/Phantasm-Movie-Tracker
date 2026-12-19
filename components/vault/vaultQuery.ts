@@ -24,9 +24,10 @@ export function parseVaultQuery(p: Pick<URLSearchParams, 'get'>): VaultFilterSta
   };
 }
 
-/** `view` is written only for the shelf; the wall is the default. */
-export function vaultQuery(f: VaultFilterState, view: VaultView): string {
+/** `view` is written only for the shelf; the wall is the default. `of`: whose vault, for friends who can see two. */
+export function vaultQuery(f: VaultFilterState, view: VaultView, of?: string): string {
   const p = new URLSearchParams();
+  if (of) p.set('of', of);
   if (f.search.trim()) p.set('q', f.search.trim());
   if (f.genre) p.set('subgenre', f.genre);
   if (f.tag) p.set('tag', f.tag);

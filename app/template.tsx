@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { inFlight } from '@/lib/flight';
 
 // The first paint never animates (a fade-in would delay LCP); only in-app navigations do.
 let hasNavigated = false;
@@ -19,10 +20,12 @@ function isPlayerRoute(pathname: string) {
 export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   useEffect(() => { hasNavigated = true; }, []);
-  const animate = hasNavigated && !isPlayerRoute(pathname);
-  return (
-    <div key={pathname} className={animate ? 'page-transition' : undefined}>
-      {children}
-    </div>
-  );
+  // Next keeps this template mounted between /vault and a film, so the choice is made per page, below.
+  return <Page key={pathname} pathname={pathname}>{children}</Page>;
+}
+
+function Page({ pathname, children }: { pathname: string; children: React.ReactNode }) {
+  // A poster in the air is the transition; fading the page in would fade the poster too.
+  const [animate] = useState(() => hasNavigated && inFlight() === null && !isPlayerRoute(pathname));
+  return <div className={animate ? 'page-transition' : undefined}>{children}</div>;
 }

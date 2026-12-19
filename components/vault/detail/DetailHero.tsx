@@ -12,6 +12,9 @@ import { SUBGENRE_HEX } from '@/lib/config';
 import type { Entry } from '@/lib/types';
 import { VERDICT_LABEL, VERDICT_STAMP, verdictColor } from '../verdict';
 import Doors, { openDoors } from './Doors';
+import HeroPoster from './HeroPoster';
+import { gridPosterUrl } from '../posterSrc';
+import { cameFrom } from '@/lib/flight';
 import { formatRuntime } from '../format';
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
@@ -22,12 +25,13 @@ interface DetailHeroProps {
   backLabel: string;
   /** Other films in the vault by this director; 0 when there's nothing to link to. */
   byDirector: number;
+  vaultOf:    string;
   /** Action buttons rendered under the score row. */
   actions:   ReactNode;
 }
 
 /** The film's room: doors part over the backdrop, then title, meta, the verdict stamp with any score, and actions. */
-export default function DetailHero({ entry, backHref, backLabel, byDirector, actions }: DetailHeroProps) {
+export default function DetailHero({ entry, backHref, backLabel, byDirector, vaultOf, actions }: DetailHeroProps) {
   const router = useRouter();
   const doorsRef = useRef<HTMLDivElement>(null);
   const { movie } = entry;
@@ -41,7 +45,7 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, act
     movie.year,
     movie.director && byDirector > 0
       ? (
-        <Link key="director" href={`/vault?q=${encodeURIComponent(movie.director)}`} prefetch={false} className="vdetail-tag vdetail-director" title={`${byDirector} more by ${movie.director}`}>
+        <Link key="director" href={`/vault?${vaultOf}q=${encodeURIComponent(movie.director)}`} prefetch={false} className="vdetail-tag vdetail-director" title={`${byDirector} more by ${movie.director}`}>
           {movie.director} <span className="vdetail-director-more">+{byDirector} more</span>
         </Link>
       )
@@ -51,9 +55,14 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, act
 
   /** Back to the vault means back to your place in it: same filters, same scroll position. */
   function goBack(e: React.MouseEvent) {
-    if (backHref !== '/vault' || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    // Opened straight from there: a real Back, which is instant and keeps your place.
+    if (cameFrom(backHref.split('?')[0])) { e.preventDefault(); router.back(); return; }
+    if (!backHref.startsWith('/vault')) return;
     const place = readPlace();
     if (!place) return;
+    // The saved place may be in the other vault; then the plain link to this film's one is right.
+    if (vaultOf && !`${place.query}&`.includes(vaultOf)) return;
     e.preventDefault();
     markReturn();
     router.push(vaultHref(place.query), { scroll: false });
@@ -87,6 +96,8 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, act
           {backLabel}
         </Link>
 
+        <div className="vdetail-hero-row">
+        <HeroPoster id={entry.id} src={gridPosterUrl(movie.poster_url ?? null)} />
         <div className="vdetail-hero-body is-arriving">
           <h1 className="vdetail-title">{title}</h1>
 
@@ -105,7 +116,7 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, act
             <div className="vdetail-genre-row">
               {entry.subgenre && (
                 <Link
-                  href={`/vault?subgenre=${encodeURIComponent(entry.subgenre)}`}
+                  href={`/vault?${vaultOf}subgenre=${encodeURIComponent(entry.subgenre)}`}
                   className="vdetail-genre"
                   title={`All ${entry.subgenre} films`}
                 >
@@ -116,7 +127,7 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, act
               {tags.map(tag => (
                 <Link
                   key={tag}
-                  href={`/vault?tag=${encodeURIComponent(tag)}`}
+                  href={`/vault?${vaultOf}tag=${encodeURIComponent(tag)}`}
                   className="vdetail-tag"
                   title={`All films tagged ${tag}`}
                 >
@@ -144,6 +155,7 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, act
           </div>
 
           <div className="vdetail-actions">{actions}</div>
+        </div>
         </div>
       </div>
     </header>

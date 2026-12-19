@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, Film, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, Film, Flame, Play, Search } from 'lucide-react';
 import { Gravestone } from '@/components/ui/HorrorIcons';
 import PageHeader from '@/components/ui/PageHeader';
 import WatchlistRemoveButton from '@/components/watchlist/WatchlistRemoveButton';
+import Candle from '@/components/watchlist/Candle';
 
 export interface WatchlistRow {
   id:         string;
@@ -72,6 +73,9 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   const [sort, setSort] = useState<SortKey>('custom');
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [now, setNow] = useState<number | null>(null);
+  /** Tonight's film, and the order the other candles go out in. */
+  const [tonight, setTonight] = useState<{ id: string; out: Record<string, number> } | null>(null);
+  const gridRef = useRef<HTMLUListElement>(null);
 
   // After hydration: apply the saved custom order (localStorage is client-only)
   // and capture "now" for the relative "Added …" labels. Doing this during
@@ -117,13 +121,26 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   }, [listItems, search, sort, mediaFilter]);
 
   const count = listItems.length;
+  const chosen = tonight ? filtered.find(i => i.id === tonight.id) ?? null : null;
+
+  function pickForTonight() {
+    const pool = filtered.filter(i => i.id !== tonight?.id);
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const others = filtered.filter(i => i.id !== pick.id).map(i => ({ id: i.id, at: Math.random() })).sort((a, b) => a.at - b.at);
+    setTonight({ id: pick.id, out: Object.fromEntries(others.map((o, n) => [o.id, n])) });
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    gridRef.current?.querySelector(`[data-item="${pick.id}"]`)?.scrollIntoView({ block: 'center', behavior: calm ? 'instant' : 'smooth' });
+  }
+
   const canReorder = sort === 'custom' && !search.trim() && mediaFilter === 'all';
 
   const header = (
     <PageHeader
       title="Watch"
       accent="later"
-      subtitle={count > 0 ? `${count} title${count === 1 ? '' : 's'} saved` : undefined}
+      subtitle={count > 0 ? `${count} title${count === 1 ? '' : 's'} saved. The shorter the candle, the longer it’s waited.` : undefined}
+      actions={filtered.length > 1 ? <button type="button" className="btn-secondary" onClick={pickForTonight}><Flame size={16} aria-hidden="true" />{chosen ? 'Pick again' : 'Pick for tonight'}</button> : undefined}
     />
   );
 
@@ -213,12 +230,17 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
           </button>
         </div>
       ) : (
-        <ul className="watchlist-grid">
+        <ul className={`watchlist-grid${chosen ? ' is-dark' : ''}`} ref={gridRef}>
           {filtered.map(item => {
             const index = listItems.findIndex(i => i.id === item.id);
             const href = `/stream/tmdb/${item.tmdb_id}?type=${item.media_type}&from=/watchlist`;
             return (
-              <li key={item.id} className="watchlist-card">
+              <li
+                key={item.id}
+                data-item={item.id}
+                className={`watchlist-card${chosen?.id === item.id ? ' is-tonight' : ''}`}
+                style={chosen ? { '--out': `${Math.min(tonight!.out[item.id] ?? 0, 20) * 55}ms` } as React.CSSProperties : undefined}
+              >
                 <Link href={href} className="watchlist-card-poster-link" aria-label={item.title}>
                   <div className="watchlist-card-poster">
                     {item.poster_url ? (
@@ -234,6 +256,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
                     )}
                     <span className="watchlist-card-type">{item.media_type === 'tv' ? 'TV' : 'Film'}</span>
                   </div>
+                  {now !== null && <Candle days={Math.max(0, (now - new Date(item.added_at).getTime()) / 86400000)} />}
                 </Link>
 
                 <div className="watchlist-card-body">
@@ -282,6 +305,16 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
             );
           })}
         </ul>
+      )}
+
+      {chosen && (
+        <div className="tonight-bar" role="status">
+          <p><span>Tonight</span> {chosen.title}</p>
+          <Link href={`/stream/tmdb/${chosen.tmdb_id}?type=${chosen.media_type}&from=/watchlist`} className="btn-primary">
+            <Play size={15} fill="currentColor" aria-hidden="true" /> Open
+          </Link>
+          <button type="button" className="btn-secondary" onClick={() => setTonight(null)}>Relight</button>
+        </div>
       )}
     </>
   );

@@ -1,4 +1,5 @@
 import Doors from '@/components/vault/detail/Doors';
+import HeroPoster from '@/components/vault/detail/HeroPoster';
 
 /** Mirrors MovieDetailV3: backdrop hero, then overview + score panel + sections. */
 export default function MovieDetailLoading() {
@@ -9,6 +10,8 @@ export default function MovieDetailLoading() {
         <div className="vdetail-hero-shade" aria-hidden="true" />
         <div className="vdetail-hero-inner">
           <div className="skeleton vdetail-skel-back" />
+          <div className="vdetail-hero-row">
+          <HeroPoster />
           <div className="vdetail-hero-body">
             <div className="skeleton vdetail-skel-title" />
             <div className="skeleton vdetail-skel-meta" />
@@ -18,6 +21,7 @@ export default function MovieDetailLoading() {
               <div className="skeleton vdetail-skel-btn is-primary" />
               <div className="skeleton vdetail-skel-btn" />
             </div>
+          </div>
           </div>
         </div>
       </div>

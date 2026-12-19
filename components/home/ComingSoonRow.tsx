@@ -50,17 +50,16 @@ function countdown(iso: string, today: string): string | null {
 }
 
 /** A link for members; a plain card for guests (same look, nothing to open). */
-function CardShell({ href, label, onClick, children }: {
+function CardShell({ href, label, children }: {
   href: string | null;
   label: string;
-  onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   children: React.ReactNode;
 }) {
   if (!href) {
     return <div className="stream-card-link" role="group" aria-label={label}>{children}</div>;
   }
   return (
-    <IntentLink href={href} className="stream-card-link" aria-label={label} onClick={onClick} draggable={false}>
+    <IntentLink href={href} className="stream-card-link" aria-label={label} draggable={false}>
       {children}
     </IntentLink>
   );
@@ -171,6 +170,13 @@ export default function ComingSoonRow({ films, today: serverToday, linkable = tr
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}
           onMouseLeave={handleMouseUpOrLeave}
+          onClickCapture={e => {
+            if (!hasDragged.current) return;
+            hasDragged.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+            e.nativeEvent.stopImmediatePropagation();   // PageMotion listens too
+          }}
         >
           {films.map(film => {
             if (!film.poster_path) return null;
@@ -193,12 +199,6 @@ export default function ComingSoonRow({ films, today: serverToday, linkable = tr
                 <CardShell
                   href={linkable ? href : null}
                   label={`${title}${when ? `, releases ${when}` : ''}`}
-                  onClick={(e) => {
-                    if (hasDragged.current) {
-                      e.preventDefault();
-                      hasDragged.current = false;
-                    }
-                  }}
                 >
                   <div className="stream-card-poster">
                     <Image

@@ -101,7 +101,7 @@ export default async function VaultEntryPage({ params }: Props) {
     <MovieDetailV3
       entry={entry}
       related={related}
-      searchable={isEntryOwner || !user}
+      vaultOf={!user || isSiteOwner ? '' : isOwnerEntry ? 'of=owner&' : 'of=mine&'}
       isOwner={isEntryOwner}
       isSiteOwner={isSiteOwner}
       canStream={!!user}
