@@ -68,7 +68,8 @@ export default function StreamRail() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [dropdownOpen]);
 
-  const links = user ? MEMBER_LINKS : GUEST_LINKS;
+  // Until we know, the member-only links are there but hidden, unless you were signed in last time.
+  const links = user || loading ? MEMBER_LINKS : GUEST_LINKS;
   const closeMenu = () => setDropdownOpen(false);
 
   return (
@@ -81,13 +82,13 @@ export default function StreamRail() {
           </Link>
 
           <nav className="navbar-links-desktop" aria-label="Primary">
-            {!loading && links.map(link => {
+            {links.map(link => {
               const active = isActive(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`navbar-link${active ? ' active' : ''}`}
+                  className={`navbar-link${active ? ' active' : ''}${loading && !GUEST_LINKS.some(g => g.href === link.href) ? ' for-member' : ''}`}
                   aria-current={active ? 'page' : undefined}
                 >
                   {link.label}

@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, Suspense, type FormEvent } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import LockedDoor from '@/components/brand/LockedDoor';
@@ -21,9 +20,7 @@ function safeNext(raw: string | null): string {
   }
 }
 
-function LoginForm() {
-  const searchParams = useSearchParams();
-  const next = safeNext(searchParams.get('next'));
+export default function LoginPage() {
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -70,6 +67,7 @@ function LoginForm() {
     // It waits for the door, which is open by then.
     setOpening(true);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const next = safeNext(new URLSearchParams(window.location.search).get('next'));
     setTimeout(() => { window.location.href = next; }, calm ? 0 : 750);
   }
 
@@ -146,12 +144,5 @@ function LoginForm() {
         </form>
       </div>
     </section>
-  );
-}
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<div className="login-page" aria-busy="true" />}>
-      <LoginForm />
-    </Suspense>
   );
 }

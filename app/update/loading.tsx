@@ -1,5 +1,5 @@
 import FormSkeleton from '@/components/forms/FormSkeleton';
 
 export default function UpdateLoading() {
-  return <FormSkeleton />;
+  return <FormSkeleton page="update" />;
 }

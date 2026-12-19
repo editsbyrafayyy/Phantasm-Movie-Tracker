@@ -2,10 +2,15 @@
 
 import { useEffect, useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { ground, noteHop, takeOff } from '@/lib/flight';
+import { filmOf, ground, noteHop, takeOff, tap } from '@/lib/flight';
 
-/** The film a page is about: an entry, or a title on Stream. */
-const filmOf = (path: string) => path.match(/^\/vault\/([\w-]+)$/)?.[1] ?? path.match(/^\/stream\/(tmdb\/\d+)$/)?.[1];
+/** What a link to a film says about it: a card, or the film on Home's door. */
+const cardOf = (a: HTMLAnchorElement) => ({
+  title: a.closest('.hero-carousel')?.querySelector('.hero-title')?.textContent
+    ?? a.querySelector('.movie-card-title, .stream-card-title, .browse-card-title, .exhibit-title')?.textContent
+    ?? (a.matches('.watchlist-card-poster-link') ? a.getAttribute('aria-label') : null) ?? undefined,
+  scored: a.closest('.hero-carousel')?.querySelector('.hero-score') || a.querySelector('.movie-card-score, .exhibit-meta') ? true : a.querySelector('.movie-card-poster, .stream-card-poster') ? false : undefined,
+});
 const root = () => document.documentElement;
 
 let lastPath: string | null = null;
@@ -39,7 +44,7 @@ export default function PageMotion() {
       if (!a || a.target === '_blank' || a.origin !== location.origin || a.hasAttribute('download') || a.pathname === location.pathname) return;
       ground();
       const film = filmOf(a.pathname);
-      if (film) takeOff(film, a.querySelector('img'));
+      if (film) tap(film, a.querySelector('img'), cardOf(a));
       else if (a.pathname === '/vault') posterOf(location.pathname);
       root().classList.add('is-leaving');
       clearTimeout(leaving);

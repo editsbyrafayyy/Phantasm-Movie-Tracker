@@ -16,7 +16,7 @@ interface RecentlyViewedItem {
 }
 
 const STORAGE_KEY = 'vault_recently_viewed';
-/** Cookie hint read by app/page.tsx so the server can reserve this row's height. */
+/** Cookie hint read by app/(home)/page.tsx so the server can reserve this row's height. */
 export const RECENT_HINT_COOKIE = 'ph_recent';
 const EMPTY: RecentlyViewedItem[] = [];
 const PLACEHOLDER_CARDS = 8;

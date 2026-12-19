@@ -1,11 +1,18 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { setHint } from '@/lib/visitorHints';
 
 /** Whose shelves a signed-in friend is looking at. The search, filters and sort carry across. */
-export default function VaultSwitch({ owner, showing }: { owner: string; showing: 'owner' | 'mine' }) {
+export default function VaultSwitch({ owner, showing, empty }: { owner: string; showing: 'owner' | 'mine'; empty: boolean }) {
   const params = useSearchParams();
+  // Only friends get the switch, so the next loading screen can leave room for it.
+  useEffect(() => {
+    setHint('friend', true);
+    if (showing === 'mine') setHint('empty', empty);
+  }, [showing, empty]);
   const to = (of: 'owner' | 'mine') => {
     const p = new URLSearchParams(params.toString());
     p.set('of', of);

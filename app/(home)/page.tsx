@@ -9,6 +9,7 @@ import RouletteTrigger from '@/components/home/RouletteTrigger';
 import HotTakes from '@/components/home/HotTakes';
 import Graveyard from '@/components/home/Graveyard';
 import ActivityFeed, { ActivityFeedSkeleton } from '@/components/home/ActivityFeed';
+import RowSkeleton from '@/components/browse/RowSkeleton';
 import RecentlyViewedRow, { RECENT_HINT_COOKIE } from '@/components/home/RecentlyViewedRow';
 import MemberCorner from '@/components/home/MemberCorner';
 import DareSection from '@/components/home/DareSection';
@@ -109,7 +110,7 @@ export default async function HomePage() {
 
       {/* Friends get their own rows first; the owner's home stays the showcase. */}
       {user && user.id !== process.env.OWNER_USER_ID && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className="member-corner"><RowSkeleton label="Your recent logs" /></div>}>
           <MemberCorner userId={user.id} />
         </Suspense>
       )}

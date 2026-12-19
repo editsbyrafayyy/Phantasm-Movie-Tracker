@@ -15,6 +15,7 @@ import Toast from '@/components/ui/Toast';
 import { DialInspectorProvider } from '@/components/dial/DialInspector';
 import { returnPlace, savePlace, vaultHref } from '@/lib/vaultReturn';
 import { inFlight, land } from '@/lib/flight';
+import { setHint } from '@/lib/visitorHints';
 import type { VaultGridEntry } from '@/lib/types';
 
 interface MovieGridProps {
@@ -77,6 +78,7 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
 
   const changeView = useCallback((next: VaultView) => {
     document.cookie = `${VIEW_COOKIE}=${next}; path=/vault; max-age=31536000; samesite=lax`;
+    setHint('shelf', next === 'shelf');
     setView(next);
   }, []);
 

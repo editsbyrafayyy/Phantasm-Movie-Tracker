@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getOwnerEntries } from '@/lib/data';
 import { computeProfileStats } from '@/lib/profileStats';
+import { TASTE_HEADER, TASTE_HEADLINE } from './copy';
 import PageHeader      from '@/components/ui/PageHeader';
 import CalendarHeatmap from '@/components/stats/CalendarHeatmap';
 import YearCard        from '@/components/profile/stats/YearCard';
@@ -31,20 +32,15 @@ export default async function TastePage() {
   const exhibits = evidence(entries);
 
   const headline = [
-    { label: 'Films in the vault', value: stats.logged },
-    { label: 'Average score', value: stats.rated ? stats.avgScore.toFixed(1) : '—' },
-    { label: 'Hours watched', value: stats.hoursWatched.toLocaleString('en-GB') },
-    { label: 'Rated Peak',    value: stats.peakCount },
+    { label: TASTE_HEADLINE[0], value: stats.logged },
+    { label: TASTE_HEADLINE[1], value: stats.rated ? stats.avgScore.toFixed(1) : '—' },
+    { label: TASTE_HEADLINE[2], value: stats.hoursWatched.toLocaleString('en-GB') },
+    { label: TASTE_HEADLINE[3], value: stats.peakCount },
   ];
 
   return (
     <div className="profile-page page-container taste-page">
-      <PageHeader
-        title={`${OWNER}’s`}
-        accent="taste"
-        eyebrow="My ratings, in numbers"
-        subtitle="Everything on this page is pulled from my own ratings. It started as a Google Sheet I used to track horror movies with friends, and ended up as whatever this is now."
-      />
+      <PageHeader {...TASTE_HEADER} />
 
       {entries.length > 0 ? (
         <>

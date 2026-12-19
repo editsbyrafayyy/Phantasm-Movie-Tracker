@@ -1,3 +1,4 @@
+import PageHeader from '@/components/ui/PageHeader';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/session';
 import ActivityFeedClient, { type ActivityItem } from './ActivityFeedClient';
@@ -75,12 +76,7 @@ export default async function ActivityFeed() {
 export function ActivityFeedSkeleton() {
   return (
     <section className="activity-section" aria-hidden="true">
-      <div className="page-header page-header-section">
-        <div className="page-header-text">
-          <div className="skeleton skel-section-title" />
-          <div className="skeleton skel-page-sub" />
-        </div>
-      </div>
+      <PageHeader as="section" title="Recent" accent="activity" subtitle="What my friends and I have been logging lately." />
       <div className="activity-feed">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="activity-item is-static">

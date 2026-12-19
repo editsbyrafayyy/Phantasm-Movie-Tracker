@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { Plus, Skull } from 'lucide-react';
 import { HauntedHouse, Coffin, WatchingEye, Gravestone, SkeletonKey, type IconComponent } from '@/components/ui/HorrorIcons';
+import { setHint } from '@/lib/visitorHints';
 import { useAuth } from '@/components/layout/AuthProvider';
 
-const SESSION_HINT_KEY = 'vault_has_session';
 
 interface Tab { href: string; label: string; icon: IconComponent; primary?: boolean }
 
@@ -27,30 +27,22 @@ const GUEST_TABS: Tab[] = [
   { href: '/login',  label: 'Sign in', icon: SkeletonKey },
 ];
 
-// Cached "was signed in last visit" hint so the right tab set shows before auth resolves.
-const noopSubscribe = () => () => {};
-function readSessionHint(): boolean | null {
-  try {
-    const v = localStorage.getItem(SESSION_HINT_KEY);
-    return v === 'true' ? true : v === 'false' ? false : null;
-  } catch {
-    return null;
-  }
-}
-
 export default function MobileBottomNav() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
-  const cachedHint = useSyncExternalStore(noopSubscribe, readSessionHint, () => null);
 
   // Persist the hint once auth has resolved.
   useEffect(() => {
     if (loading) return;
-    try { localStorage.setItem(SESSION_HINT_KEY, user ? 'true' : 'false'); } catch { /* storage blocked */ }
+    setHint('member', !!user);
+    if (!user) setHint('friend', false);
   }, [user, loading]);
 
-  const showLoggedIn = loading ? cachedHint === true : !!user;
-  const tabs = showLoggedIn ? MEMBER_TABS : GUEST_TABS;
+  // Until we know, both sets are here and CSS shows the one this browser had last time.
+  const tabs = [
+    ...(loading || user ? MEMBER_TABS.map(t => ({ ...t, only: 'for-member' })) : []),
+    ...(loading || !user ? GUEST_TABS.map(t => ({ ...t, only: 'for-guest' })) : []),
+  ];
 
   function isActive(path: string) {
     if (path === '/') return pathname === '/';
@@ -59,13 +51,13 @@ export default function MobileBottomNav() {
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Primary">
-      {tabs.map(({ href, label, icon: Icon, primary }) => {
+      {tabs.map(({ href, label, icon: Icon, primary, only }) => {
         const active = isActive(href);
         return (
           <Link
-            key={href}
+            key={`${only}${href}`}
             href={href}
-            className={`mobile-bottom-nav-link${primary ? ' mobile-bottom-nav-add' : ''}${active ? ' active' : ''}`}
+            className={`mobile-bottom-nav-link${primary ? ' mobile-bottom-nav-add' : ''}${active ? ' active' : ''}${loading ? ` ${only}` : ''}`}
             aria-current={active ? 'page' : undefined}
           >
             {primary ? (

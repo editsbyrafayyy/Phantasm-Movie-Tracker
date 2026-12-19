@@ -17,7 +17,7 @@ export default function AddMoviePage() {
         subtitle="Only the title and subgenre are required."
       />
 
-      <Suspense fallback={<FormFieldsSkeleton />}>
+      <Suspense fallback={<FormFieldsSkeleton tape />}>
         <AddMovieForm />
       </Suspense>
     </div>

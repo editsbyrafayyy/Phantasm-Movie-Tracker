@@ -8,27 +8,10 @@ import TapeIn from '@/components/forms/TapeIn';
 import RatingFormFields, {
   FormSubmitBar, validateRatingForm, type RatingForm, type RatingErrors,
 } from '@/components/forms/RatingFormFields';
+import { BLANK_FORM } from '@/components/forms/blankForm';
 import { VERDICT_SHORT } from '@/components/vault/verdict';
 import { computeTotal } from '@/lib/config';
 import type { OmdbSearchHit } from '@/lib/types';
-
-const EMPTY: RatingForm = {
-  title:        '',
-  omdbId:       '',
-  subgenre:     '',
-  secondaryTag: '',
-  recommend:    '',
-  atmosphere:   '',
-  story:        '',
-  characters:   '',
-  pacing:       '',
-  visuals:      '',
-  thrill:       '',
-  sound:        '',
-  impact:       '',
-  bonus:        0,
-  notes:        '',
-};
 
 /**
  * Reads ?title / ?omdbId / ?tmdbId once and keys the form on them, so a new
@@ -49,7 +32,7 @@ interface VaultTitle { id: string; title: string }
 
 function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string; initialRef: string }) {
   const router = useRouter();
-  const [form, setForm] = useState<RatingForm>(() => ({ ...EMPTY, title: initialTitle, omdbId: initialRef }));
+  const [form, setForm] = useState<RatingForm>(() => ({ ...BLANK_FORM, title: initialTitle, omdbId: initialRef }));
   // Title the current omdbId belongs to — editing away from it drops the match.
   const [matchedTitle, setMatchedTitle] = useState(initialRef ? initialTitle : '');
   const [loading,    setLoading]    = useState(false);

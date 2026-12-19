@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Bebas_Neue, Playfair_Display } from 'next/font/google';
 import NextTopLoader from 'nextjs-toploader';
+import { HINT_SCRIPT } from '@/lib/visitorHints';
 import './globals.css';
 import { AuthProvider } from '@/components/layout/AuthProvider';
 import StreamRail     from '@/components/layout/StreamRail';
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${bebasNeue.variable} ${playfairDisplay.variable}`} suppressHydrationWarning style={{ background: '#080808' }}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: HINT_SCRIPT }} />
         {/* Posters and backdrops. The hero image is fetched with CORS, so it needs its own connection. */}
         <link rel="preconnect" href="https://image.tmdb.org" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://m.media-amazon.com" />
