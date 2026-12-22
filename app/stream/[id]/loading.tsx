@@ -1,79 +1,49 @@
+import Sk from '@/components/ui/Sk';
+import { CastSkeleton } from '@/components/vault/detail/DetailSkeleton';
+
 /**
- * Skeleton for the player page. Mirrors VideoPlayerClient's movie layout box for box:
- * title row, 16:9 player, icon buttons, notice, server grid | poster card, title,
- * synopsis, genres, trailer and cast in the sidebar.
+ * Skeleton for the player page. Mirrors components/stream/VideoPlayerClient.tsx box for box:
+ * Back, the 16:9 video, sources and actions | title, facts, plot, genres and cast.
  */
 export default function WatchLoading() {
   return (
-    <div className="watch-page watch-skel" aria-busy="true" aria-label="Loading player">
+    <div className="watch-page" aria-busy="true" aria-label="Loading player">
       <div className="watch-layout" aria-hidden="true">
-        <div className="watch-player-col watch-skel-col">
-          <div className="watch-skel-header">
-            <div className="skeleton watch-skel-chevron" />
-            <div className="skeleton watch-skel-title" />
-          </div>
+        <span className="vdetail-back watch-back skeleton sk"><i className="sk-icon" />Back</span>
 
-          <div className="skeleton watch-skel-player" />
-
-          <div className="watch-skel-actions">
-            <div className="skeleton watch-skel-icon" />
-            <div className="skeleton watch-skel-icon" />
-          </div>
-
-          <div className="skeleton watch-skel-notice" />
-
-          <div className="watch-skel-servers">
-            <div className="skeleton watch-skel-label" />
-            <div className="watch-skel-server-grid">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="skeleton watch-skel-server" />
-              ))}
+        <div className="watch-main">
+          <div className="watch-stage"><div className="skeleton watch-skel-player" /></div>
+          <div className="watch-controls">
+            <div className="watch-sources">
+              <span className="watch-sources-label"><Sk>Source</Sk></span>
+              {[1, 2, 3, 4].map(n => <span key={n} className="watch-source skeleton sk">{n}</span>)}
             </div>
+            <div className="watch-actions">
+              <span className="btn-secondary skeleton sk"><i className="sk-icon" />Trailer</span>
+              <span className="btn-secondary skeleton sk"><i className="sk-icon" />Log it</span>
+              <span className="btn-secondary watch-skel-icon skeleton sk" />
+              <span className="btn-secondary watch-skel-icon watch-fullscreen skeleton sk" />
+              <span className="btn-secondary watch-skel-icon skeleton sk" />
+            </div>
+            <p className="watch-sources-hint"><Sk>Black screen or pop-ups? Try the next source. An ad blocker helps too.</Sk></p>
           </div>
         </div>
 
-        <aside className="watch-skel-sidebar">
-          <div className="watch-skel-poster-card">
-            <div className="skeleton watch-skel-poster" />
-            <div className="watch-skel-facts">
-              <div className="skeleton watch-skel-line is-70" />
-              <div className="skeleton watch-skel-line is-90" />
-              <div className="skeleton watch-skel-line is-60" />
+        <div className="watch-side">
+          <div className="watch-head">
+            <div className="watch-titles">
+              <p className="watch-title"><Sk>The Descent</Sk></p>
+              <p className="watch-facts"><Sk>2005 · 1h 39m · Neil Marshall · 7.2</Sk></p>
             </div>
           </div>
-
-          <div>
-            <div className="skeleton watch-skel-name" />
-            <div className="skeleton watch-skel-line is-20" />
-          </div>
-
-          <div className="skeleton watch-skel-plot" />
-
-          <div className="watch-skel-tags">
-            <div className="skeleton watch-skel-tag" />
-            <div className="skeleton watch-skel-tag" />
-          </div>
-
-          <div className="watch-skel-section">
-            <div className="skeleton watch-skel-label" />
-            <div className="skeleton watch-skel-trailer" />
-          </div>
-
-          <div className="watch-skel-section">
-            <div className="skeleton watch-skel-label" />
-            <div className="watch-skel-cast">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="watch-skel-cast-item">
-                  <div className="skeleton watch-skel-avatar" />
-                  <div className="watch-skel-cast-lines">
-                    <div className="skeleton watch-skel-line is-60" />
-                    <div className="skeleton watch-skel-line is-40" />
-                  </div>
-                </div>
-              ))}
+          <div className="watch-rest">
+            <p className="watch-plot"><Sk>A caving expedition goes horribly wrong, as the explorers become trapped and ultimately pursued by a strange breed of predators.</Sk></p>
+            <div className="vdetail-genre-row watch-genres">
+              {['Horror', 'Thriller', 'Adventure'].map(g => <span key={g} className="vdetail-genre is-static skeleton sk">{g}</span>)}
             </div>
+            <CastSkeleton />
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   );

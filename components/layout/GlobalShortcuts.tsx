@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/layout/AuthProvider';
+import { OPEN_SEARCH } from './SearchButton';
 
 // Modal bodies load on first open so they stay out of every page's initial bundle.
 const CommandPaletteModal    = dynamic(() => import('./CommandPaletteModal'), { ssr: false });
@@ -85,8 +86,16 @@ export default function GlobalShortcuts() {
       lastKeyTime = now;
     }
 
+    function openSearch() {
+      setHelpOpen(false);
+      setPaletteOpen(true);
+    }
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener(OPEN_SEARCH, openSearch);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener(OPEN_SEARCH, openSearch);
+    };
   }, [router, user]);
 
   return (

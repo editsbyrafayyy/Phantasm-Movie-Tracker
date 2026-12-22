@@ -93,26 +93,42 @@ function applyPage(
 
 const INITIAL_QUERY: FeedQuery = { mediaType: 'movie', query: '', genre: null };
 
-function initialFeed(): FeedState {
-  const key = keyOf(INITIAL_QUERY);
-  const base: FeedState = { key, mediaType: 'movie', movies: [], page: 0, hasMore: true, status: 'loading', error: null };
-  const cached = readCache(key, 1);
-  return cached ? applyPage(base, key, 'movie', 1, cached.results, cached.totalPages) : base;
+/** As many of the first `pages` pages as are still cached, or a loading feed. */
+function initialFeed(q: FeedQuery, pages: number): FeedState {
+  const key = keyOf(q);
+  let state: FeedState = { key, mediaType: q.mediaType, movies: [], page: 0, hasMore: true, status: 'loading', error: null };
+  for (let p = 1; p <= Math.max(1, pages); p++) {
+    const cached = readCache(key, p);
+    if (!cached) break;
+    state = applyPage(state, key, q.mediaType, p, cached.results, cached.totalPages);
+  }
+  return state;
+}
+
+/** Where the feed starts: a place saved before leaving Stream, or a search handed in by link. */
+export interface FeedStart {
+  mediaType: MediaType;
+  query:     string;
+  genre:     string | null;
+  pages:     number;
 }
 
 /**
  * Data layer for the discovery grid: query state (type / search / genre),
  * debounced search, page cache, abortable fetches and infinite scroll.
  */
-export function useBrowseFeed(filterMap: Record<string, GenreFilterConfig>) {
-  const [mediaType, setMediaTypeState] = useState<MediaType>('movie');
-  const [searchQuery, setSearchQueryState] = useState('');
-  const [genre, setGenre] = useState<string | null>(null);
-  const [feed, setFeed] = useState<FeedState>(initialFeed);
+export function useBrowseFeed(filterMap: Record<string, GenreFilterConfig>, start: FeedStart | null = null) {
+  const [startQuery] = useState<FeedQuery>(() => (start
+    ? { mediaType: start.mediaType, query: start.query.trim(), genre: start.query.trim() ? null : start.genre }
+    : INITIAL_QUERY));
+  const [mediaType, setMediaTypeState] = useState<MediaType>(startQuery.mediaType);
+  const [searchQuery, setSearchQueryState] = useState(start?.query ?? '');
+  const [genre, setGenre] = useState<string | null>(startQuery.genre);
+  const [feed, setFeed] = useState<FeedState>(() => initialFeed(startQuery, start?.pages ?? 1));
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
 
   const abortRef        = useRef<AbortController | null>(null);
-  const requestedKeyRef = useRef(keyOf(INITIAL_QUERY));
+  const requestedKeyRef = useRef(keyOf(startQuery));
   const lastFetchRef    = useRef(0);
   const softErrorsRef   = useRef(0);
   const backoffRef      = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -189,8 +205,8 @@ export function useBrowseFeed(filterMap: Record<string, GenreFilterConfig>) {
   // Initial fetch (skipped when the first page came from cache).
   const initialStatusRef = useRef(feed.status);
   useEffect(() => {
-    if (initialStatusRef.current === 'loading') startFetch(INITIAL_QUERY, 1);
-  }, [startFetch]);
+    if (initialStatusRef.current === 'loading') startFetch(startQuery, 1);
+  }, [startFetch, startQuery]);
 
   // Abort in-flight work and timers on unmount.
   useEffect(() => () => {

@@ -29,7 +29,7 @@ export default function AddMovieForm() {
   return <AddMovieFormInner key={`${title}|${ref}`} initialTitle={title} initialRef={ref} />;
 }
 
-interface VaultTitle { id: string; title: string }
+interface VaultTitle { id: string; title: string; ref: string[]; total: number | null }
 
 function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string; initialRef: string }) {
   const router = useRouter();
@@ -52,20 +52,32 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
       .then(r => (r.ok ? r.json() : []))
       .then((data: unknown) => {
         if (!Array.isArray(data)) return;
-        setVaultTitles(data.map((e: { id: string; movie?: { title?: string } | null }) => ({
+        type Row = { id: string; total?: number | null; movie?: { title?: string; omdb_id?: string | null; tmdb_id?: number | null; media_type?: string | null } | null };
+        setVaultTitles(data.map((e: Row) => ({
           id: e.id,
           title: e.movie?.title?.toLowerCase().trim() ?? '',
+          // The ways a picked film is keyed in the form: its IMDb id, or tmdb:/tmdbtv: and its TMDB id.
+          ref: [
+            e.movie?.omdb_id ?? '',
+            e.movie?.tmdb_id ? `${e.movie.media_type === 'tv' ? 'tmdbtv' : 'tmdb'}:${e.movie.tmdb_id}` : '',
+          ].filter(Boolean),
+          total: e.total ?? null,
         })));
       })
       .catch(() => { /* aborted or offline — duplicate check is best-effort */ });
     return () => controller.abort();
   }, []);
 
+  // Already logged? Known as soon as a film is picked (by its id), or once the title matches exactly.
   const duplicate = useMemo(() => {
+    if (form.omdbId) {
+      const byId = vaultTitles.find(e => e.ref.includes(form.omdbId));
+      if (byId) return byId;
+    }
     const q = form.title.toLowerCase().trim();
     if (q.length < 3) return null;
     return vaultTitles.find(e => e.title === q) ?? null;
-  }, [form.title, vaultTitles]);
+  }, [form.title, form.omdbId, vaultTitles]);
 
   const total = computeTotal(form);
 
@@ -147,7 +159,10 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         dialAside
         titleExtra={duplicate && (
           <div className="form-notice" role="status">
-            <span>Already in your vault — &ldquo;{form.title.trim()}&rdquo; is logged.</span>
+            <span>
+              Already in your vault{duplicate.total ? <>, scored <strong>{duplicate.total}</strong></> : null}.
+            </span>
+            <Link href={`/update?id=${duplicate.id}`} className="form-notice-link">Update your score</Link>
             <Link href={`/vault/${duplicate.id}`} className="form-notice-link">View entry</Link>
           </div>
         )}
@@ -156,9 +171,10 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
       <div className="label-maker">
         {tape}
         <ScoreDial form={form} disabled={loading} onField={setField} aside />
+        <FormSubmitBar total={total} loading={loading} label="Add to vault" problem={problem} className="is-aside" />
       </div>
 
-      <FormSubmitBar total={total} loading={loading} label="Add to vault" problem={problem} />
+      <FormSubmitBar total={total} loading={loading} label="Add to vault" problem={problem} className="is-inline" />
 
       {savedAt && (
         <TapeIn title={form.title} reading={total > 0 ? total.toFixed(2) : form.recommend ? VERDICT_SHORT[form.recommend] : 'Logged'} onDone={() => router.push(savedAt)}>

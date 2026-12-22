@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import IntentLink from '@/components/ui/IntentLink';
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { Film, ChevronLeft, ChevronRight } from 'lucide-react';
 

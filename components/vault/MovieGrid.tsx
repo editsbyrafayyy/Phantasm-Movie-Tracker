@@ -17,6 +17,7 @@ import { DialInspectorProvider } from '@/components/dial/DialInspector';
 import { returnPlace, savePlace, vaultHref } from '@/lib/vaultReturn';
 import { inFlight, land } from '@/lib/flight';
 import { setHint } from '@/lib/visitorHints';
+import { freshCutoff, noteLook } from '@/lib/lastLooked';
 import type { VaultGridEntry } from '@/lib/types';
 
 interface MovieGridProps {
@@ -25,6 +26,8 @@ interface MovieGridProps {
   savedView: VaultView;
   /** Whose vault this is, kept in the address for friends who can see two. */
   of?:       string;
+  /** The owner's vault, seen by someone else: films added since their last look are marked. */
+  visitor?:  boolean;
 }
 
 // ── Progressive rendering ─────────────────────────────────────────────────────
@@ -33,6 +36,8 @@ interface MovieGridProps {
 const BATCH = 60;
 /** Tapes are small: a screen of them holds more. */
 const SHELF_BATCH = 120;
+/** Phones, after the first page load: 20 cards (about four screens), so a page change has less to draw. */
+const PHONE_BATCH = 20;
 /** Cards in the first row get eager, high-priority posters. */
 const PRIORITY_COUNT = 5;
 
@@ -46,7 +51,7 @@ const VIEWS = [
   { id: 'shelf', label: 'Tapes', Icon: Rows3 },
 ] as const;
 
-export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
+export default function MovieGrid({ entries, savedView, of, visitor = false }: MovieGridProps) {
   const searchParams = useSearchParams();
   const urlQuery = searchParams.toString();
   const urlView = (q: string): VaultView | null => (new URLSearchParams(q).get('view') === 'shelf' ? 'shelf' : null);
@@ -105,6 +110,14 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
   const deferredFilters = useDeferredValue(filters);
   const filtered = useMemo(() => applyVaultFilters(entries, deferredFilters), [entries, deferredFilters]);
 
+  // Someone else's look at the owner's vault: what's been added since they last came by.
+  const cutoff = useSyncExternalStore(noSubscribe, () => (visitor ? freshCutoff() : null), () => null);
+  useEffect(() => { if (visitor) noteLook(); }, [visitor]);
+  const fresh = useMemo(
+    () => (cutoff === null ? null : new Set(entries.filter(e => Date.parse(e.created_at) > cutoff).map(e => e.id))),
+    [entries, cutoff],
+  );
+
   const patchFilters = useCallback((patch: Partial<VaultFilterState>) => {
     setFilters(f => ({ ...f, ...patch }));
   }, []);
@@ -117,8 +130,9 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
 
   // Incremental rendering: grow `limit` while the sentinel below the grid is near the viewport.
   // The observer is recreated after each batch so a still-visible sentinel fires again.
-  const batch = view === 'shelf' ? SHELF_BATCH : BATCH;
-  const [loaded, setLimit] = useState(() => place?.limit ?? BATCH);
+  const [small] = useState(() => !hydrating && window.matchMedia('(max-width: 640px)').matches);
+  const batch = view === 'shelf' ? SHELF_BATCH : small ? PHONE_BATCH : BATCH;
+  const [loaded, setLimit] = useState(() => place?.limit ?? batch);
   const limit = Math.max(loaded, batch);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const hasMore = filtered.length > limit;
@@ -234,6 +248,16 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
       </div>
       {jumps && <VaultJumps targets={targets} loaded={limit} onNeed={n => setLimit(l => Math.max(l, n))} />}
 
+      {!!fresh?.size && (
+        <p className="vault-fresh">
+          <span className="vault-fresh-dot" aria-hidden="true" />
+          <span><strong>{fresh.size} new</strong> since you last looked</span>
+          {sort !== 'recent' && (
+            <button type="button" className="vault-fresh-btn" onClick={() => patchFilters({ sort: 'recent' })}>Show newest first</button>
+          )}
+        </p>
+      )}
+
       {filtered.length === 0 ? (
         entries.length === 0 ? (
           <div className="empty-state">
@@ -285,6 +309,7 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
                         selected={selectMode && selectedIds.includes(entry.id)}
                         onToggleSelect={toggleSelect}
                         onSubgenreClick={filterBySubgenre}
+                        fresh={fresh?.has(entry.id)}
                       />
                     ))}
                   </ul>

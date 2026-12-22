@@ -186,13 +186,15 @@ interface FormSubmitBarProps {
   problem?: string | null;
   /** Optional extra control rendered above the bar (e.g. restore previous). */
   children?: ReactNode;
+  /** Log a film renders two: `is-inline` under the form, `is-aside` under the dial on wide screens. */
+  className?: string;
 }
 
 /** Sticky footer: running total + primary action, always in reach on phones. */
-export function FormSubmitBar({ total, loading, label, next, problem, children }: FormSubmitBarProps) {
+export function FormSubmitBar({ total, loading, label, next, problem, children, className }: FormSubmitBarProps) {
   const hasScore = total > 0;
   return (
-    <div className="form-submit-bar">
+    <div className={`form-submit-bar${className ? ` ${className}` : ''}`}>
       {problem && <p className="form-submit-problem" role="alert">{problem}</p>}
       {children}
       <div className="form-submit-row">

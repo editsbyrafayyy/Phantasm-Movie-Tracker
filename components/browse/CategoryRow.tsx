@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import { usePathname } from 'next/navigation';
 import { Film } from 'lucide-react';
 import { motion } from 'framer-motion';

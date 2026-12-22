@@ -1,7 +1,9 @@
 'use client';
 
+import { HELD_EVENT } from './HoldHint';
+import PosterProgress from '@/components/ui/PosterProgress';
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import IntentLink from '@/components/ui/IntentLink';
 import { Plus } from 'lucide-react';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
@@ -51,7 +53,7 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
       if (e.pointerType !== 'touch') return;
       held.current = false;
       stop();
-      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held.current = true; setRevealed(true); navigator.vibrate?.(8); }, HOLD_MS) };
+      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held.current = true; setRevealed(true); navigator.vibrate?.(8); window.dispatchEvent(new Event(HELD_EVENT)); }, HOLD_MS) };
     },
     onPointerMove: (e: React.PointerEvent) => {
       const h = hold.current;
@@ -84,6 +86,7 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
           ) : (
             <div className="browse-card-fallback" aria-hidden="true">{title.charAt(0).toUpperCase()}</div>
           )}
+          <PosterProgress ids={[movie.id]} />
         </div>
         <p className="browse-card-title">{title}</p>
         <p className="browse-card-meta">

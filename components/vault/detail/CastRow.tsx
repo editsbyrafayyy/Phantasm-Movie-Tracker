@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import Link from 'next/link';
 import type { Movie } from '@/lib/types';
 

@@ -20,8 +20,8 @@ export const VERDICT_SHORT: Record<string, string> = {
   Garbage: 'Garbage',
 };
 
-/** What the film page's rubber stamp says. */
-export const VERDICT_STAMP: Record<string, string> = {
+/** The verdict as one word, as the film and player pages show it. */
+export const VERDICT_WORD: Record<string, string> = {
   Peak:    'Peak',
   Yes:     'Recommended',
   No:      'Skip it',

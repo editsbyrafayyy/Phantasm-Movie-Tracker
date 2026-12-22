@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Disc3 } from 'lucide-react';
 import OptionWheel from '@/components/browse/OptionWheel';
 
@@ -178,26 +178,56 @@ export default function GenreRail({ items, descriptions, genre, onSelect, isUnre
   );
 }
 
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 /**
- * Genre filter: a tuning dial — genres set in display type on a scrolling tick track,
- * with a fixed needle at the centre. Pick a genre and the dial turns to bring it under the needle.
+ * Genre filter: a tuning dial — genres set in display type on a scrolling tick track.
+ * Phones: a fixed needle at the centre, and the dial turns to bring the pick under it.
+ * Desktop: the scale stays put and the needle slides to the pick; the scale only turns when
+ * the pick sits in the faded edges.
  */
 export function GenreChips({ items, genre, onSelect, isUnrestricted, wheel }: Omit<GenreRailProps, 'descriptions'> & { wheel?: ReactNode }) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const needleRef = useRef<HTMLSpanElement>(null);
   const placedRef = useRef(false);
   const active = genre ?? 'All';
   const label = isUnrestricted ? 'Genre' : 'Subgenre';
 
-  // Centre the active genre: instantly on first paint, then with a smooth turn.
-  useEffect(() => {
+  // Bring the active genre under the needle: instantly on first paint, then smoothly.
+  useBrowserLayoutEffect(() => {
     const track = trackRef.current;
     const el = track?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!track || !el) return;
-    const left = el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2;
-    const smooth = placedRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    track.scrollTo({ left, behavior: smooth ? 'smooth' : 'instant' });
+    const first = !placedRef.current;
+    const smooth = !first && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const centre = () => track.scrollTo({
+      left: el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2,
+      behavior: smooth ? 'smooth' : 'instant',
+    });
+    if (window.matchMedia(DESKTOP_QUERY).matches) {
+      needleRef.current?.style.setProperty('--x', `${el.offsetLeft + el.offsetWidth / 2}px`);
+      const edge = track.clientWidth * 0.2;
+      const left = el.offsetLeft - track.scrollLeft;
+      if (first || left < edge || left + el.offsetWidth > track.clientWidth - edge) centre();
+    } else {
+      centre();
+    }
     placedRef.current = true;
+    // From now on the needle glides (not on its first placement).
+    if (first) requestAnimationFrame(() => track.classList.add('is-placed'));
   }, [active]);
+
+  // Desktop: the track's side padding scales with the width, so the needle is re-measured on resize.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const ro = new ResizeObserver(() => {
+      const el = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (el) needleRef.current?.style.setProperty('--x', `${el.offsetLeft + el.offsetWidth / 2}px`);
+    });
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <div className="genre-dial">
@@ -220,6 +250,7 @@ export function GenreChips({ items, genre, onSelect, isUnrestricted, wheel }: Om
               {item}
             </button>
           ))}
+          <span ref={needleRef} className="genre-dial-needle is-riding" aria-hidden="true" />
         </div>
         <span className="genre-dial-needle" aria-hidden="true" />
       </div>

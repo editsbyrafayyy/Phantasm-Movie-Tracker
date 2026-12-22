@@ -137,7 +137,7 @@ async function VaultContent({ of }: { of?: string }) {
           eyebrow={`${entries.length} film${entries.length === 1 ? '' : 's'} logged`}
         />
       </div>
-      <MovieGrid key={showOwner ? 'owner' : 'mine'} entries={entries} savedView={savedView} of={isFriend ? (showOwner ? 'owner' : 'mine') : undefined} />
+      <MovieGrid key={showOwner ? 'owner' : 'mine'} entries={entries} savedView={savedView} of={isFriend ? (showOwner ? 'owner' : 'mine') : undefined} visitor={showOwner} />
     </>
   );
 }

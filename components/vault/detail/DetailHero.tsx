@@ -10,7 +10,7 @@ import { scoresOf } from '@/lib/dial';
 import { markReturn, readPlace, vaultHref } from '@/lib/vaultReturn';
 import { SUBGENRE_HEX } from '@/lib/config';
 import type { Entry } from '@/lib/types';
-import { VERDICT_LABEL, VERDICT_STAMP, verdictColor } from '../verdict';
+import VerdictMark from '../VerdictMark';
 import Doors, { openDoors } from './Doors';
 import HeroPoster from './HeroPoster';
 import { gridPosterUrl } from '../posterSrc';
@@ -38,7 +38,6 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, vau
   const title = movie.title ?? 'Unknown';
   const bgImg = movie.backdrop_url ?? movie.poster_url ?? null;
   const hasScore = entry.total !== null && entry.total > 0;
-  const recColor = verdictColor(entry.recommend);
   const tags = (entry.secondary_tag ?? '').split(',').map(t => t.trim()).filter(Boolean);
   const scores = scoresOf(entry);
   const meta: ReactNode[] = [
@@ -145,12 +144,7 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, vau
                 <span className="vdetail-score-denom">/ 10</span>
               </p>
             )}
-            {entry.recommend && recColor && (
-              <p className="vdetail-stamp" style={{ '--verdict': recColor } as React.CSSProperties}>
-                <span className="sr-only">Verdict: {VERDICT_LABEL[entry.recommend] ?? entry.recommend}</span>
-                <span aria-hidden="true">{VERDICT_STAMP[entry.recommend] ?? entry.recommend}</span>
-              </p>
-            )}
+            {entry.recommend && <VerdictMark verdict={entry.recommend} />}
             {!hasScore && !entry.recommend && <p className="vdetail-unscored">Not rated yet</p>}
           </div>
 

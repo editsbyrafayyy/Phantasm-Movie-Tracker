@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { verdictColor } from './verdict';
 
 export interface JumpTarget {
@@ -101,6 +102,17 @@ export default function VaultJumps({ targets, loaded, onNeed }: {
     requestAnimationFrame(land);
   };
 
+  // Phones: the toolbar doesn't stick, so the strip carries a way back to search and filters.
+  const find = () => {
+    const bar = ref.current?.previousElementSibling as HTMLElement | null;
+    const input = document.querySelector<HTMLInputElement>('.vault-search');
+    if (!bar) return;
+    const y = bar.getBoundingClientRect().top + window.scrollY - 56 - 12;
+    window.scrollTo({ top: Math.max(0, y), behavior: reduced() ? 'auto' : 'smooth' });
+    // In the tap itself, so phones open the keyboard.
+    input?.focus({ preventScroll: true });
+  };
+
   return (
     <nav ref={ref} className={`vault-jumps${stuck ? ' is-stuck' : ''}`} aria-label="Jump to">
       <div className="vault-jumps-row">
@@ -122,6 +134,9 @@ export default function VaultJumps({ targets, loaded, onNeed }: {
           );
         })}
       </div>
+      <button type="button" className="icon-btn vault-jumps-find" aria-label="Search and filter" onClick={find}>
+        <Search size={18} aria-hidden="true" />
+      </button>
     </nav>
   );
 }

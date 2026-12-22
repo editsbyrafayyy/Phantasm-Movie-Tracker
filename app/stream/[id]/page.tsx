@@ -2,9 +2,10 @@ import { notFound, redirect } from 'next/navigation';
 import { createServerSupabaseClient, createServiceClient } from '@/lib/supabase/server';
 import VideoPlayerClient from '@/components/stream/VideoPlayerClient';
 import { getProvidersInOrder } from '@/lib/providers';
-import { fetchTmdbDetail, findTmdbByImdbId, getTrendingHorror } from '@/lib/tmdb';
+import { fetchTmdbDetail, findTmdbByImdbId, getTrendingHorror, tmdbPosterUrl } from '@/lib/tmdb';
 import type { TmdbMovieDetail } from '@/lib/tmdb';
 import type { Movie } from '@/lib/types';
+import type { Logged, NextFilm } from '@/components/stream/watch/types';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -51,19 +52,26 @@ export default async function WatchPage({ params, searchParams }: Props) {
     movie = data as Movie | null;
   }
 
+  // Who has logged this film: the owner (shown to everyone) and the viewer (shown to them).
+  const ownerId = process.env.OWNER_USER_ID ?? '';
+  let ownerEntry: Logged | null = null;
+  let myEntry: Logged | null = null;
+
   if (movie) {
     imdbId = movie.omdb_id ?? imdbId;
     tmdbId = movie.tmdb_id ?? tmdbId;
     mediaType = movie.media_type === 'tv' ? 'tv' : 'movie';
 
-    // Fetch subgenre from entries table
-    const { data: entries } = await supabase
+    const { data: logged } = await supabase
       .from('entries')
-      .select('subgenre')
+      .select('id, user_id, total, recommend, subgenre')
       .eq('movie_id', movie.id)
-      .limit(1);
-    if (entries && entries.length > 0) {
-      subgenre = entries[0].subgenre;
+      .in('user_id', [...new Set([ownerId, user.id].filter(Boolean))]);
+    for (const row of logged ?? []) {
+      const e: Logged = { id: row.id, total: row.total, recommend: row.recommend };
+      if (row.user_id === ownerId) ownerEntry = e;
+      if (row.user_id === user.id) myEntry = e;
+      if (row.user_id === ownerId || !subgenre) subgenre = row.subgenre;
     }
   } else if (!isImdb) {
     tmdbId = parseInt(id, 10);
@@ -73,7 +81,6 @@ export default async function WatchPage({ params, searchParams }: Props) {
   // 2. Fetch TMDB details dynamically if movie isn't in database, or to enrich details
   let tmdbDetail: TmdbMovieDetail | null = null;
   let trailerKey = '';
-  let productionCompany = '';
   let status = 'Released';
   let releaseDate = '';
 
@@ -92,9 +99,6 @@ export default async function WatchPage({ params, searchParams }: Props) {
   if (tmdbDetail) {
     status = tmdbDetail.status ?? 'Released';
     releaseDate = tmdbDetail.release_date ?? tmdbDetail.first_air_date ?? '';
-    if (tmdbDetail.production_companies && tmdbDetail.production_companies.length > 0) {
-      productionCompany = tmdbDetail.production_companies[0].name;
-    }
     const videos = tmdbDetail.videos?.results ?? [];
     const trailer = videos.find((v) => v.type === 'Trailer' && v.site === 'YouTube')
       || videos.find((v) => v.site === 'YouTube');
@@ -137,29 +141,54 @@ export default async function WatchPage({ params, searchParams }: Props) {
       : p.movieUrl(imdbId || String(tmdbId), tmdbIdStr)
   }));
 
-  // 6. Fetch related/similar movies for the chevrons playlist
+  // 6. Up next: the best of the owner's vault in this subgenre, else what's trending.
   let similarIds: string[] = [];
-  
-  if (subgenre) {
+  let upNext: NextFilm[] = [];
+  let upNextFrom: string | null = null;
+
+  if (subgenre && ownerId) {
     const { data: similarEntries } = await supabase
       .from('entries')
-      .select('*, movie:movies(*)')
+      .select('total, recommend, movie:movies(id, title, year, poster_url, omdb_id, tmdb_id, media_type)')
+      .eq('user_id', ownerId)
       .eq('subgenre', subgenre)
-      .limit(10);
-      
-    if (similarEntries) {
-      similarIds = similarEntries
-        .map(e => e.movie.omdb_id || String(e.movie.tmdb_id))
-        .filter(val => val && val !== id);
+      .order('total', { ascending: false })
+      .limit(13);
+
+    type Row = { total: number | null; recommend: string | null; movie: Pick<Movie, 'id' | 'title' | 'year' | 'poster_url' | 'omdb_id' | 'tmdb_id' | 'media_type'> | null };
+    for (const e of (similarEntries ?? []) as unknown as Row[]) {
+      const m = e.movie;
+      const key = m?.omdb_id || (m?.tmdb_id ? String(m.tmdb_id) : '');
+      if (!m || !key || key === id || m.id === movie?.id) continue;
+      similarIds.push(key);
+      upNext.push({
+        href: `/stream/${key}${m.media_type === 'tv' ? '?type=tv' : ''}`,
+        title: m.title, year: m.year ?? null, poster: m.poster_url ?? null,
+        total: e.total, recommend: e.recommend,
+      });
     }
+    upNext = upNext.slice(0, 12);
+    if (upNext.length) upNextFrom = subgenre;
   }
 
   if (similarIds.length === 0) {
     const trending = await getTrendingHorror();
     similarIds = trending.map((m) => String(m.id)).filter(val => val !== id);
+    upNext = trending
+      .filter(m => String(m.id) !== id && m.id !== tmdbId && m.poster_path)
+      .slice(0, 12)
+      .map(m => ({
+        href: `/stream/${m.id}`,
+        title: m.title ?? m.name ?? '', year: m.release_date ? parseInt(m.release_date.slice(0, 4), 10) : null,
+        poster: tmdbPosterUrl(m.poster_path, 'w342'), total: null, recommend: null,
+      }));
   }
 
   const playlist = [id, ...similarIds];
+
+  // Where Back goes when you didn't arrive from inside the app.
+  const entryId = (myEntry ?? ownerEntry)?.id;
+  const backHref = entryId ? `/vault/${entryId}` : tmdbId ? `/stream/tmdb/${tmdbId}?type=${mediaType}` : '/stream';
 
   return (
     <VideoPlayerClient
@@ -178,7 +207,6 @@ export default async function WatchPage({ params, searchParams }: Props) {
       runtime_min={runtime}
       imdb_rating={rating}
       status={status}
-      production={productionCompany}
       aired={releaseDate}
       trailerKey={trailerKey}
       playlist={playlist}
@@ -186,6 +214,11 @@ export default async function WatchPage({ params, searchParams }: Props) {
       season={season}
       episode={episode}
       seasons={tmdbDetail?.seasons ?? undefined}
+      logged={{ owner: ownerEntry, mine: myEntry, ownerName: process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy', isOwner: user.id === ownerId }}
+      upNext={upNext}
+      upNextFrom={upNextFrom}
+      backHref={backHref}
+      shareHref={ownerEntry ? `/vault/${ownerEntry.id}` : tmdbId ? `/stream/tmdb/${tmdbId}?type=${mediaType}` : `/stream/${id}`}
     />
   );
 }

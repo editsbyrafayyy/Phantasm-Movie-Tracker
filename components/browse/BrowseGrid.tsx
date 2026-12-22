@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import WatchHistoryRow from '@/components/stream/WatchHistoryRow';
 import MoodPanel from './MoodPicker';
@@ -10,18 +10,52 @@ import GenreRail, { GenreChips } from './GenreRail';
 import BrowseToolbar from './BrowseToolbar';
 import BrowseResults from './BrowseResults';
 import Static from './Static';
+import HoldHint from './HoldHint';
 import { getGenreConfig } from './browseGenres';
-import { useBrowseFeed } from './useBrowseFeed';
+import { useBrowseFeed, type FeedStart } from './useBrowseFeed';
+import { saveStreamPlace, streamPlace } from './streamPlace';
 
 interface BrowseGridProps {
   canSave?:        boolean;
   isUnrestricted?: boolean;
 }
 
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+const noSubscribe = () => () => {};
+
 export default function BrowseGrid({ canSave = false, isUnrestricted = false }: BrowseGridProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const genres = getGenreConfig(isUnrestricted);
-  const feed = useBrowseFeed(genres.filterMap);
+
+  // Coming back from a title: the same list, as far down as before. Not on a full page load,
+  // where the first render has to match the server's. A `?q=` link (quick search) starts a search.
+  const hydrating = useSyncExternalStore(noSubscribe, () => false, () => true);
+  const [place] = useState(() => (hydrating ? null : streamPlace()));
+  const [start] = useState<FeedStart | null>(() => {
+    if (place) return place;
+    const q = searchParams.get('q')?.trim();
+    return q ? { mediaType: searchParams.get('type') === 'tv' ? 'tv' : 'movie', query: q, genre: null, pages: 1 } : null;
+  });
+  const feed = useBrowseFeed(genres.filterMap, start);
+  // A new quick search while already on Stream.
+  const urlQuery = searchParams.get('q')?.trim() ?? '';
+  const [seenQuery, setSeenQuery] = useState(urlQuery);
+  if (seenQuery !== urlQuery) {
+    setSeenQuery(urlQuery);
+    if (urlQuery) feed.setSearchQuery(urlQuery);
+  }
+  useBrowserLayoutEffect(() => {
+    if (!place) return;
+    const go = () => window.scrollTo({ top: place.y, behavior: 'instant' });
+    go();
+    const id = requestAnimationFrame(go);   // after the router's own scroll handling
+    return () => cancelAnimationFrame(id);
+  }, [place]);
+  const notePlace = (e: React.MouseEvent) => {
+    if (!(e.target as Element).closest('a[href]')) return;
+    saveStreamPlace({ mediaType: feed.mediaType, query: feed.searchQuery, genre: feed.genre, pages: Math.max(1, feed.page), y: window.scrollY });
+  };
   const [moodOpen, setMoodOpen] = useState(false);
   const moodPanelId = useId();
   const closeMood = useCallback(() => setMoodOpen(false), []);
@@ -37,7 +71,7 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
   const trimmedSearch = feed.searchQuery.trim();
 
   return (
-    <div className="browse-layout">
+    <div className="browse-layout" onClickCapture={notePlace}>
       <div className="browse-container browse-container--inset">
         <PageHeader
           title="Stream"
@@ -98,6 +132,7 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
             sentinelRef={feed.sentinelRef}
           />
         </div>
+        {canSave && feed.movies.length > 0 && <HoldHint />}
       </div>
     </div>
   );

@@ -5,7 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Play, Plus, Star } from 'lucide-react';
+import { ArrowLeft, Plus, Share2, Star } from 'lucide-react';
+import ResumeLink from '@/components/ui/ResumeLink';
+import { useShare } from '@/components/ui/useShare';
 import { backdropZoom, fadeUp } from '@/lib/motion';
 import { extractDominantColor } from '@/lib/posterColor';
 import type { TmdbMovieDetail } from '@/lib/tmdb';
@@ -95,6 +97,7 @@ export default function StreamDetailV3({
   canStream = false,
 }: StreamDetailV3Props) {
   const router = useRouter();
+  const { share, toastEl } = useShare();
   const searchParams = useSearchParams();
   const from = safeBackHref(searchParams.get('from'));
 
@@ -251,14 +254,14 @@ export default function StreamDetailV3({
                   {countdown && <span className="stream-detail-release-countdown">{countdown}</span>}
                 </p>
               ) : (
-                <Link
+                <ResumeLink
                   href={playHref}
+                  ids={[movie.id, imdbId]}
                   className="btn-primary vdetail-watch-btn"
                   title={canStream ? undefined : 'Sign in to play'}
                 >
-                  <Play size={16} fill="currentColor" aria-hidden="true" />
                   Play
-                </Link>
+                </ResumeLink>
               )}
 
               {canStream && (
@@ -278,6 +281,15 @@ export default function StreamDetailV3({
                   />
                 </>
               )}
+              <button
+                type="button"
+                className="btn-secondary watch-icon-action"
+                aria-label="Share"
+                title="Share"
+                onClick={() => void share(title, `/stream/tmdb/${movie.id}?type=${mediaType}`)}
+              >
+                <Share2 size={16} aria-hidden="true" />
+              </button>
             </div>
           </motion.div>
           </div>
@@ -325,6 +337,7 @@ export default function StreamDetailV3({
           )}
         </div>
       </div>
+      {toastEl}
     </div>
   );
 }

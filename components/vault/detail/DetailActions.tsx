@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Copy, Gauge, Layers, Link2, Pencil, Pin, Play, Plus, Share2, Trash2 } from 'lucide-react';
+import { Copy, Gauge, Layers, Link2, Pencil, Pin, Plus, Share2, Trash2 } from 'lucide-react';
+import ResumeLink from '@/components/ui/ResumeLink';
 import MoreMenu, { type MoreMenuItem } from '@/components/ui/MoreMenu';
 import type { Entry } from '@/lib/types';
 
@@ -49,10 +50,9 @@ export default function DetailActions({
   return (
     <>
       {streamId && canStream && (
-        <Link href={`/stream/${streamId}`} className="btn-primary vdetail-watch-btn">
-          <Play size={16} fill="currentColor" aria-hidden="true" />
+        <ResumeLink href={`/stream/${streamId}`} ids={[movie.tmdb_id, movie.omdb_id]} className="btn-primary vdetail-watch-btn">
           Watch now
-        </Link>
+        </ResumeLink>
       )}
 
       {canStream && (

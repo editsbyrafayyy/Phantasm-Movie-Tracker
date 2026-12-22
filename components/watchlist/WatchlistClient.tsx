@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
-import Image from 'next/image';
+import PosterProgress from '@/components/ui/PosterProgress';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
+import Image from '@/components/ui/FadeImage';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import Link from 'next/link';
-import { Check, ChevronDown, ChevronUp, Film, Flame, Pencil, Play, Search } from 'lucide-react';
+import { Check, Film, Flame, GripVertical, Pencil, Play, Search, Trash2 } from 'lucide-react';
 import { Gravestone } from '@/components/ui/HorrorIcons';
 import PageHeader from '@/components/ui/PageHeader';
-import WatchlistRemoveButton from '@/components/watchlist/WatchlistRemoveButton';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Toast from '@/components/ui/Toast';
+import { invalidateWatchlistCache } from '@/components/watchlist/WatchlistButton';
 import Candle from '@/components/watchlist/Candle';
 
 export interface WatchlistRow {
@@ -78,6 +81,15 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   /** Tonight's film, and the order the other candles go out in. */
   const [tonight, setTonight] = useState<{ id: string; out: Record<string, number> } | null>(null);
   const gridRef = useRef<HTMLUListElement>(null);
+  // Edit list: drag to reorder, select to remove several at once.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const drag = useRef<{ id: string; pointer: number } | null>(null);
+  const latest = useRef(listItems);
+  useEffect(() => { latest.current = listItems; }, [listItems]);
 
   // After hydration: apply the saved custom order (localStorage is client-only)
   // and capture "now" for the relative "Added …" labels. Doing this during
@@ -103,6 +115,112 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
     [updated[index], updated[targetIndex]] = [updated[targetIndex], updated[index]];
     setListItems(updated);
     saveOrder(updated);
+  }
+
+  /** Put `id` where `overId` is, sliding the others along. */
+  function moveTo(id: string, overId: string) {
+    setListItems(prev => {
+      const from = prev.findIndex(i => i.id === id);
+      const to = prev.findIndex(i => i.id === overId);
+      if (from < 0 || to < 0 || from === to) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  }
+
+  // The drag is followed on the window: reordering moves the card's DOM node, which would
+  // drop a pointer capture held by its handle.
+  const stopListening = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopListening.current?.(), []);
+  function startDrag(e: React.PointerEvent<HTMLButtonElement>, id: string) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    stopListening.current?.();
+    drag.current = { id, pointer: e.pointerId };
+    setDraggingId(id);
+    const up = (ev: PointerEvent) => { if (ev.pointerId === e.pointerId) endDrag(); };
+    window.addEventListener('pointermove', dragMove);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    stopListening.current = () => {
+      window.removeEventListener('pointermove', dragMove);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      stopListening.current = null;
+    };
+  }
+  function dragMove(e: PointerEvent) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointer) return;
+    // Near the top or bottom edge, the page scrolls along.
+    if (e.clientY < 110) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 150) window.scrollBy(0, 14);
+    // Which card's place the pointer is over: from where the cards have settled, not where they
+    // are mid-glide, so two cards never keep swapping back and forth.
+    const x = e.clientX + window.scrollX, y = e.clientY + window.scrollY;
+    let over: string | null = null;
+    placed.current.forEach((r, id) => { if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) over = id; });
+    if (over && over !== d.id) moveTo(d.id, over);
+  }
+  function endDrag() {
+    stopListening.current?.();
+    if (!drag.current) return;
+    drag.current = null;
+    setDraggingId(null);
+    saveOrder(latest.current);
+  }
+
+  // Cards glide to their new places when the order changes (FLIP).
+  const placed = useRef(new Map<string, { x: number; y: number; w: number; h: number }>());
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    grid.querySelectorAll<HTMLElement>('[data-item]').forEach(el => {
+      const id = el.dataset.item!;
+      // A glide still running is stopped, keeping how far off its place it was showing.
+      const seen = el.getBoundingClientRect();
+      el.getAnimations().forEach(a => a.cancel());
+      const box = el.getBoundingClientRect();
+      const now = { x: box.left + window.scrollX, y: box.top + window.scrollY, w: box.width, h: box.height };
+      const was = placed.current.get(id);
+      placed.current.set(id, now);
+      if (!editing || calm || !was) return;
+      // From where it was showing (its old place, plus any glide offset) to its new place.
+      const dx = was.x + (seen.left - box.left) - now.x, dy = was.y + (seen.top - box.top) - now.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    });
+  }, [listItems, editing]);
+
+  function toggleSelected(id: string) {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  async function removeSelected() {
+    const doomed = listItems.filter(i => selected.has(i.id));
+    setRemoving(true);
+    const results = await Promise.allSettled(doomed.map(async i => {
+      const res = await fetch(`/api/watchlist?tmdb_id=${i.tmdb_id}&media_type=${encodeURIComponent(i.media_type)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(String(res.status));
+      return i.id;
+    }));
+    const gone = new Set(results.flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])));
+    if (gone.size) invalidateWatchlistCache();
+    setListItems(prev => prev.filter(i => !gone.has(i.id)));
+    setSelected(prev => new Set([...prev].filter(id => !gone.has(id))));
+    setRemoving(false);
+    setConfirmRemove(false);
+    const failed = doomed.length - gone.size;
+    setToast(failed
+      ? { message: `Couldn’t remove ${failed} title${failed === 1 ? '' : 's'}. Try again.`, type: 'error' }
+      : { message: `Removed ${gone.size} title${gone.size === 1 ? '' : 's'}`, type: 'success' });
   }
 
   const filtered = useMemo(() => {
@@ -151,7 +269,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
             type="button"
             className={`btn-secondary${editing ? ' is-active' : ''}`}
             aria-pressed={editing}
-            onClick={() => { setEditing(e => !e); setTonight(null); }}
+            onClick={() => { setEditing(e => !e); setTonight(null); setSelected(new Set()); }}
           >
             {editing ? <><Check size={16} aria-hidden="true" />Done</> : <><Pencil size={16} aria-hidden="true" />Edit list</>}
           </button>
@@ -246,18 +364,13 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
           </button>
         </div>
       ) : (
-        <ul className={`watchlist-grid${chosen ? ' is-dark' : ''}${editing ? ' is-editing' : ''}`} ref={gridRef}>
+        <ul className={`watchlist-grid${chosen ? ' is-dark' : ''}${editing ? ' is-editing' : ''}${draggingId ? ' is-sorting' : ''}`} ref={gridRef}>
           {filtered.map(item => {
             const index = listItems.findIndex(i => i.id === item.id);
             const href = `/stream/tmdb/${item.tmdb_id}?type=${item.media_type}&from=/watchlist`;
-            return (
-              <li
-                key={item.id}
-                data-item={item.id}
-                className={`watchlist-card${chosen?.id === item.id ? ' is-tonight' : ''}`}
-                style={chosen ? { '--out': `${Math.min(tonight!.out[item.id] ?? 0, 20) * 55}ms` } as React.CSSProperties : undefined}
-              >
-                <Link href={href} className="watchlist-card-poster-link" aria-label={item.title}>
+            const picked = selected.has(item.id);
+            const poster = (
+              <>
                   <div className="watchlist-card-poster">
                     {item.poster_url ? (
                       <Image
@@ -271,9 +384,34 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
                       <div className="watchlist-card-fallback"><Film size={32} aria-hidden="true" /></div>
                     )}
                     <span className="watchlist-card-type">{item.media_type === 'tv' ? 'TV' : 'Film'}</span>
+                    <PosterProgress ids={[item.tmdb_id]} />
+                    {editing && <span className="watchlist-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>}
                   </div>
                   {now !== null && <Candle days={Math.max(0, (now - new Date(item.added_at).getTime()) / 86400000)} />}
-                </Link>
+              </>
+            );
+            return (
+              <li
+                key={item.id}
+                data-item={item.id}
+                className={`watchlist-card${chosen?.id === item.id ? ' is-tonight' : ''}${picked ? ' is-picked' : ''}${draggingId === item.id ? ' is-dragging' : ''}`}
+                style={chosen ? { '--out': `${Math.min(tonight!.out[item.id] ?? 0, 20) * 55}ms` } as React.CSSProperties : undefined}
+              >
+                {editing ? (
+                  <button
+                    type="button"
+                    className="watchlist-card-poster-link watchlist-select"
+                    aria-pressed={picked}
+                    aria-label={`Select ${item.title}`}
+                    onClick={() => toggleSelected(item.id)}
+                  >
+                    {poster}
+                  </button>
+                ) : (
+                  <Link href={href} className="watchlist-card-poster-link" aria-label={item.title}>
+                    {poster}
+                  </Link>
+                )}
 
                 <div className="watchlist-card-body">
                   <div className="watchlist-card-info">
@@ -286,37 +424,23 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
                     </div>
                   </div>
 
-                  {editing && (
-                  <div className="watchlist-card-actions">
-                    {canReorder && (
-                      <>
-                        <button
-                          type="button"
-                          className="icon-btn watchlist-move-btn"
-                          onClick={() => moveItem(index, 'up')}
-                          disabled={index <= 0}
-                          aria-label={`Move ${item.title} up`}
-                        >
-                          <ChevronUp size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn watchlist-move-btn"
-                          onClick={() => moveItem(index, 'down')}
-                          disabled={index === listItems.length - 1}
-                          aria-label={`Move ${item.title} down`}
-                        >
-                          <ChevronDown size={16} />
-                        </button>
-                      </>
-                    )}
-                    <WatchlistRemoveButton
-                      tmdbId={item.tmdb_id}
-                      mediaType={item.media_type}
-                      title={item.title}
-                      onRemove={() => setListItems(prev => prev.filter(i => i.id !== item.id))}
-                    />
-                  </div>
+                  {editing && canReorder && (
+                    <button
+                      type="button"
+                      className="icon-btn watchlist-drag"
+                      aria-label={`Move ${item.title}, position ${index + 1} of ${listItems.length}. Drag, or use the arrow keys.`}
+                      onPointerDown={e => startDrag(e, item.id)}
+                      onKeyDown={e => {
+                        const dir = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? 'up' : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 'down' : null;
+                        if (!dir) return;
+                        e.preventDefault();
+                        const handle = e.currentTarget;
+                        moveItem(index, dir);
+                        requestAnimationFrame(() => { if (document.activeElement !== handle) handle.focus(); });
+                      }}
+                    >
+                      <GripVertical size={18} aria-hidden="true" />
+                    </button>
                   )}
                 </div>
               </li>
@@ -324,6 +448,40 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
           })}
         </ul>
       )}
+
+      {editing && filtered.length > 0 && (
+        <div className="edit-bar" role="region" aria-label="Edit list">
+          <p className="edit-bar-note" aria-live="polite">
+            {selected.size > 0
+              ? <><strong>{selected.size}</strong> selected</>
+              : canReorder ? 'Drag a handle to reorder, or tap posters to select.' : 'Tap posters to select. Sort by My order to rearrange.'}
+          </p>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setSelected(selected.size === filtered.length ? new Set() : new Set(filtered.map(i => i.id)))}
+          >
+            {selected.size === filtered.length ? 'Select none' : 'Select all'}
+          </button>
+          <button type="button" className="btn-danger" disabled={selected.size === 0 || removing} onClick={() => setConfirmRemove(true)}>
+            <Trash2 size={16} aria-hidden="true" />Remove
+          </button>
+        </div>
+      )}
+
+      {confirmRemove && (
+        <ConfirmDialog
+          title={`Remove ${selected.size} title${selected.size === 1 ? '' : 's'}?`}
+          body={selected.size === 1
+            ? `“${listItems.find(i => selected.has(i.id))?.title}” will be removed from Watch later.`
+            : 'They will be removed from Watch later.'}
+          confirmLabel="Remove"
+          busy={removing}
+          onConfirm={removeSelected}
+          onCancel={() => setConfirmRemove(false)}
+        />
+      )}
+      {toast && <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />}
 
       {chosen && (
         <div className="tonight-bar" role="status">

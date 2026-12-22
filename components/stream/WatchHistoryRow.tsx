@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { Play, Trash2, ChevronLeft, ChevronRight, X, Check } from 'lucide-react';
 import { useAuth } from '@/components/layout/AuthProvider';

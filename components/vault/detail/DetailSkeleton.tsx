@@ -16,7 +16,8 @@ const Button = ({ children, className = '' }: { children: React.ReactNode; class
   <span className={`btn-secondary skeleton sk ${className}`}><i className="sk-icon" />{children}</span>
 );
 
-function Cast() {
+/** The cast strip, also used by the player page skeleton. */
+export function CastSkeleton() {
   return (
     <section className="vdetail-section">
       <p className="vdetail-h2">Cast</p>
@@ -37,7 +38,7 @@ function Cast() {
 /**
  * A film page while it loads: one of ours (`vault`) or a title on Stream. If a card was tapped to
  * get here, its poster and title are already known, and so is whether the film has been scored,
- * which decides what sits under the hero. Otherwise it only draws what every film page has.
+ * which decides what sits under the hero. Otherwise it draws a verdict without a score, the usual case.
  */
 export default function DetailSkeleton({ kind }: { kind: 'vault' | 'stream' }) {
   const path = usePathname();
@@ -70,7 +71,11 @@ export default function DetailSkeleton({ kind }: { kind: 'vault' | 'stream' }) {
                       <span className="vdetail-score-denom"><Sk>/ 10</Sk></span>
                     </p>
                   )}
-                  <p className="vdetail-stamp skeleton sk">Peak</p>
+                  <span className="verdict-mark">
+                    <span className="verdict-mark-label"><Sk>Verdict</Sk></span>
+                    <span className="verdict-mark-word"><Sk>Peak</Sk></span>
+                    <span className="skeleton verdict-mark-gauge detail-skel-gauge" />
+                  </span>
                 </div>
               )}
               <div className="vdetail-actions">
@@ -79,6 +84,7 @@ export default function DetailSkeleton({ kind }: { kind: 'vault' | 'stream' }) {
                     <span className="btn-primary vdetail-watch-btn skeleton sk"><i className="sk-icon" />Play</span>
                     <Button className="for-member">Add to vault</Button>
                     <Button className="stream-detail-watchlist for-member">Watch later</Button>
+                    <span className="btn-secondary watch-icon-action skeleton sk" />
                   </>
                 ) : (
                   <>
@@ -143,7 +149,7 @@ export default function DetailSkeleton({ kind }: { kind: 'vault' | 'stream' }) {
           </section>
         )}
 
-        {(stream || scored || unscored) && <div className="vdetail-rest"><Cast /></div>}
+        {(stream || scored || unscored) && <div className="vdetail-rest"><CastSkeleton /></div>}
       </div>
     </div>
   );

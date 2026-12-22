@@ -59,6 +59,13 @@ export default function MobileBottomNav() {
             href={href}
             className={`mobile-bottom-nav-link${primary ? ' mobile-bottom-nav-add' : ''}${active ? ' active' : ''}${loading ? ` ${only}` : ''}`}
             aria-current={active ? 'page' : undefined}
+            onClick={e => {
+              // Already here: a second tap goes back to the top instead of reloading the page.
+              if (pathname !== href || e.metaKey || e.ctrlKey) return;
+              e.preventDefault();
+              const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              window.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' });
+            }}
           >
             {primary ? (
               <span className="mobile-nav-add-icon" aria-hidden="true"><Icon size={16} /></span>

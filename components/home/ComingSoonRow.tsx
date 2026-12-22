@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import IntentLink from '@/components/ui/IntentLink';
 import { useRouter, usePathname } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';

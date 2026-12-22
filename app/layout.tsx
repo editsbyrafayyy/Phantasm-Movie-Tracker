@@ -7,6 +7,8 @@ import { AuthProvider } from '@/components/layout/AuthProvider';
 import StreamRail     from '@/components/layout/StreamRail';
 import StarField        from '@/components/StarField';
 import GlobalShortcuts  from '@/components/layout/GlobalShortcuts';
+import AppUpdates       from '@/components/layout/AppUpdates';
+import PullToRefresh    from '@/components/layout/PullToRefresh';
 import MobileBottomNav  from '@/components/layout/MobileBottomNav';
 import WatchProgressTracker from '@/components/stream/WatchProgressTracker';
 import PageMotion       from '@/components/layout/PageMotion';
@@ -88,6 +90,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <WatchProgressTracker />
           <TabAwayTitle />
           <PageMotion />
+          <PullToRefresh />
+          <AppUpdates />
         </AuthProvider>
       </body>
     </html>

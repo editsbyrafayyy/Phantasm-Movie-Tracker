@@ -104,3 +104,5 @@ export function land(el: HTMLElement | null, id: string | undefined) {
 let hop: { from: string; to: string } | null = null;
 export const noteHop = (from: string | null, to: string) => { hop = from ? { from, to } : null; };
 export const cameFrom = (path: string) => hop?.from === path && hop.to === window.location.pathname;
+/** True when a link inside the app led here, so a Back button can be a real Back. */
+export const cameFromApp = () => !!hop && hop.to === window.location.pathname;

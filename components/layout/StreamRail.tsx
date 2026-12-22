@@ -7,6 +7,7 @@ import { User, LogOut, ChevronDown, Skull } from 'lucide-react';
 import ToastHistoryModal from '@/components/ui/ToastHistoryModal';
 import { useAuth } from '@/components/layout/AuthProvider';
 import AjarMark from '@/components/brand/AjarMark';
+import SearchButton from './SearchButton';
 
 interface NavItem { href: string; label: string }
 
@@ -99,6 +100,7 @@ export default function StreamRail() {
         </div>
 
         <div className="navbar-auth-desktop">
+          <SearchButton />
           <ToastHistoryModal />
           {loading ? (
             <div className="navbar-auth-loading" aria-hidden="true" />

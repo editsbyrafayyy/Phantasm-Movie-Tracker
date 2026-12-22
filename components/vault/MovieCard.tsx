@@ -1,7 +1,8 @@
 'use client';
 
+import PosterProgress from '@/components/ui/PosterProgress';
 import { memo } from 'react';
-import Image from 'next/image';
+import Image from '@/components/ui/FadeImage';
 import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
 import { Check, Film } from 'lucide-react';
@@ -27,11 +28,13 @@ interface MovieCardProps {
   selected?:        boolean;
   onToggleSelect?:  (id: string) => void;
   onSubgenreClick?: (subgenre: string) => void;
+  /** Added since this visitor last looked at the vault. */
+  fresh?:           boolean;
 }
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
 
-function MovieCard({ entry, index, priority = false, selectMode = false, selected = false, onToggleSelect, onSubgenreClick }: MovieCardProps) {
+function MovieCard({ entry, index, priority = false, selectMode = false, selected = false, onToggleSelect, onSubgenreClick, fresh = false }: MovieCardProps) {
   const { user } = useAuth();
   const pathname = usePathname();
   const inspector = useDialInspector();
@@ -108,6 +111,8 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
         </span>
       )}
 
+      {fresh && !selectMode && <span className="movie-card-new">New</span>}
+      <PosterProgress ids={[movie.tmdb_id]} />
     </div>
   );
 
