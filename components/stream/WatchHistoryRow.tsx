@@ -217,7 +217,7 @@ export default function WatchHistoryRow({ initial }: { initial?: HistoryEntry[] 
         </div>
       </div>
 
-      <ul className="watch-history-row" ref={scrollRef}>
+      <ul className="watch-history-row" ref={scrollRef} data-row-place="watch-history">
         {items.map(item => {
           const pct = progressPct(item);
           const episode = item.type === 'tv' && item.season && item.episode

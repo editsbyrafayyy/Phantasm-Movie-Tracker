@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Film, User, Plus, Skull } from 'lucide-react';
+import { Search, Film, User, Plus, Skull, Gauge } from 'lucide-react';
 import { HauntedHouse, Coffin, WatchingEye, Gravestone, Planchette, type IconComponent } from '@/components/ui/HorrorIcons';
 import Modal from '@/components/ui/Modal';
 import { useAuth } from '@/components/layout/AuthProvider';
@@ -74,6 +74,7 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
         { key: 'watchlist', label: 'Watch Later',     icon: Gravestone, run: go('/watchlist') },
         { key: 'profile',   label: 'Profile',         icon: User,      run: go('/profile') },
         { key: 'add',       label: 'Log a film',      icon: Plus,      run: go('/add') },
+        { key: 'rate',      label: 'Score films without a score', icon: Gauge, run: go('/vault/rate') },
       ] : []),
       { key: 'taste',     label: `${process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy'}’s taste`, icon: Skull, run: go('/taste') },
       { key: 'shuffle',   label: 'Film roulette',     icon: Planchette, run: () => { onClose(); onShuffle(); } },

@@ -49,7 +49,7 @@ export default function CategoryRow({ label, entries, heading, lazy = false }: C
 
       {/* Carousel Wrapper with Dynamic Edge Gradient Masks */}
       <div className={`category-carousel-wrapper${rowFades(row)}`}>
-        <div className={`category-scroll-track${dragging ? ' is-dragging' : ''}${near ? '' : ' is-reserved'}`} ref={trackRef} {...trackProps}>
+        <div className={`category-scroll-track${dragging ? ' is-dragging' : ''}${near ? '' : ' is-reserved'}`} ref={trackRef} data-row-place={`row:${label}`} {...trackProps}>
           {near && entries.map(film => (
             <motion.div
               key={film.id}

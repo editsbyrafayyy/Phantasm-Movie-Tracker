@@ -22,7 +22,7 @@ export default function CastRow({ cast, elsewhere, vaultOf = '' }: { cast: Movie
   return (
     <section className="vdetail-section" aria-labelledby="detail-cast-heading">
       <h2 id="detail-cast-heading" className="vdetail-h2">Cast</h2>
-      <ul className="cast-row">
+      <ul className="cast-row" data-row-place="cast">
         {cast.map((item, i) => {
           const { name, character, profilePath } = parseCast(item as CastItem);
           const more = elsewhere?.[name] ?? 0;

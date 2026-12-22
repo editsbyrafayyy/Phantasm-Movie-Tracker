@@ -310,6 +310,7 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
                         onToggleSelect={toggleSelect}
                         onSubgenreClick={filterBySubgenre}
                         fresh={fresh?.has(entry.id)}
+                        canSave={!!visitor}
                       />
                     ))}
                   </ul>

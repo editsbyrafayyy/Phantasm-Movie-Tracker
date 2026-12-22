@@ -25,6 +25,16 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return { title: `${movie?.title ?? movie?.name ?? 'Title'} — Phantasm` };
 }
 
+/** The viewer's own entry for this title, if they've logged it (matched on TMDB id, then IMDb id). */
+async function findVaultEntry(userId: string, tmdbId: number, imdbId: string | null) {
+  const supabase = await createServerSupabaseClient();
+  const byTmdb = await supabase.from('movies').select('id').eq('tmdb_id', tmdbId).maybeSingle();
+  const movie = byTmdb.data ?? (imdbId ? (await supabase.from('movies').select('id').eq('omdb_id', imdbId).maybeSingle()).data : null);
+  if (!movie) return null;
+  const { data } = await supabase.from('entries').select('id, total').eq('movie_id', movie.id).eq('user_id', userId).maybeSingle();
+  return data ? { id: data.id as string, total: data.total as number | null } : null;
+}
+
 /** Public TMDB info page. Playing requires an account (the player route checks it again). */
 export default async function TmdbDetailPage({ params, searchParams }: Props) {
   const { tmdbId } = await params;
@@ -41,6 +51,7 @@ export default async function TmdbDetailPage({ params, searchParams }: Props) {
 
   const imdbId = movie.external_ids?.imdb_id ?? null;
   const releaseDate = upcomingDate(movie.release_date || movie.first_air_date);
+  const vaultEntry = user ? await findVaultEntry(user.id, id, imdbId) : null;
 
   return (
     <StreamDetailV3
@@ -50,6 +61,7 @@ export default async function TmdbDetailPage({ params, searchParams }: Props) {
       upcomingRelease={releaseDate}
       today={new Date().toISOString().slice(0, 10)}
       canStream={!!user}
+      vaultEntry={vaultEntry}
     />
   );
 }

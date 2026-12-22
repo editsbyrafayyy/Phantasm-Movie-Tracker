@@ -13,7 +13,7 @@ export default function UpNext({ films, from, ownerName }: { films: NextFilm[]; 
         <h2 id="watch-next-heading" className="watch-h2">Up next</h2>
         <p className="watch-section-note">{from ? `More ${from} from ${ownerName}’s vault, best first` : 'Trending horror'}</p>
       </div>
-      <ul className="watch-next-row">
+      <ul className="watch-next-row" data-row-place="up-next">
         {films.map(f => (
           <li key={f.href}>
             <Link href={f.href} className="watch-next-card">

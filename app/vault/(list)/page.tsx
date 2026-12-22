@@ -14,6 +14,8 @@ import { CAST_SEARCHED, castName } from '@/lib/related';
 import type { VaultView } from '@/components/vault/vaultQuery';
 import { VIEW_COOKIE } from '@/components/vault/viewCookie';
 import type { VaultGridEntry } from '@/lib/types';
+import RateNudge from '@/components/vault/rate/RateNudge';
+import { RATE_NUDGE_COOKIE, isUnscored } from '@/components/vault/rate/rateTypes';
 
 export const metadata: Metadata = {
   title: 'The Vault — Phantasm',
@@ -70,7 +72,8 @@ const OWNER = process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy';
 async function VaultContent({ of }: { of?: string }) {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const savedView: VaultView = (await cookies()).get(VIEW_COOKIE)?.value === 'shelf' ? 'shelf' : 'wall';
+  const jar = await cookies();
+  const savedView: VaultView = jar.get(VIEW_COOKIE)?.value === 'shelf' ? 'shelf' : 'wall';
 
   let entries: VaultGridEntry[];
   // Friends can look at two vaults: theirs and mine. The owner only has the one.
@@ -127,6 +130,9 @@ async function VaultContent({ of }: { of?: string }) {
     );
   }
 
+  // Your own films logged without a score: a way into the quick-rate screen.
+  const unscored = showOwner || jar.get(RATE_NUDGE_COOKIE) ? 0 : entries.filter(e => isUnscored(e.total)).length;
+
   return (
     <>
       <div className="vault-content vault-head">
@@ -136,6 +142,7 @@ async function VaultContent({ of }: { of?: string }) {
           actions={switcher}
           eyebrow={`${entries.length} film${entries.length === 1 ? '' : 's'} logged`}
         />
+        {unscored > 0 && <RateNudge left={unscored} scored={entries.length - unscored} total={entries.length} />}
       </div>
       <MovieGrid key={showOwner ? 'owner' : 'mine'} entries={entries} savedView={savedView} of={isFriend ? (showOwner ? 'owner' : 'mine') : undefined} visitor={showOwner} />
     </>

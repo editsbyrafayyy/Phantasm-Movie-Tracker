@@ -39,6 +39,26 @@ export default function RouletteTrigger({ entries, canStream }: RouletteTriggerP
     return () => io.disconnect();
   }, []);
 
+  // It floats over the rows, so it steps aside while you scroll down through them and comes
+  // back as soon as you scroll up, or at the end of the page.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 80;
+      if (Math.abs(y - last) < 6 && !atEnd) return;
+      setTucked(y > last && !atEnd);
+      last = y;
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(read); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, []);
+  const shown = pastHero && !tucked;
+
   if (!entries.length) return null;
 
   function close() {
@@ -60,11 +80,11 @@ export default function RouletteTrigger({ entries, canStream }: RouletteTriggerP
 
       <button
         type="button"
-        className={`roulette-fab${pastHero && !isOpen ? ' is-visible' : ''}`}
+        className={`roulette-fab${shown && !isOpen ? ' is-visible' : ''}`}
         onClick={() => setOpen(true)}
         aria-label="Open film roulette"
-        tabIndex={pastHero ? 0 : -1}
-        aria-hidden={pastHero ? undefined : true}
+        tabIndex={shown ? 0 : -1}
+        aria-hidden={shown ? undefined : true}
       >
         <Planchette size={20} aria-hidden="true" />
       </button>

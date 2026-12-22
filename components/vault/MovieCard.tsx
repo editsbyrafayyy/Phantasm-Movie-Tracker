@@ -30,11 +30,13 @@ interface MovieCardProps {
   onSubgenreClick?: (subgenre: string) => void;
   /** Added since this visitor last looked at the vault. */
   fresh?:           boolean;
+  /** Show Watch Later: only on someone else's vault, since you've seen the films in yours. */
+  canSave?:         boolean;
 }
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
 
-function MovieCard({ entry, index, priority = false, selectMode = false, selected = false, onToggleSelect, onSubgenreClick, fresh = false }: MovieCardProps) {
+function MovieCard({ entry, index, priority = false, selectMode = false, selected = false, onToggleSelect, onSubgenreClick, fresh = false, canSave = false }: MovieCardProps) {
   const { user } = useAuth();
   const pathname = usePathname();
   const inspector = useDialInspector();
@@ -160,7 +162,7 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
       )}
 
       {/* Overlay controls are siblings of the link — never nested inside it. */}
-      {!selectMode && user && movie.tmdb_id && (
+      {!selectMode && canSave && user && movie.tmdb_id && (
         <WatchlistButton
           tmdbId={movie.tmdb_id}
           mediaType="movie"

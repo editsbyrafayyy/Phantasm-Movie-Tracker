@@ -112,7 +112,7 @@ export default function DetailSkeleton({ kind }: { kind: 'vault' | 'stream' }) {
           {!stream && (
             <div className="custom-tags-panel for-owner">
               <div className="custom-tags-header"><span className="custom-tags-label">Your tags</span></div>
-              <div className="detail-skel-tags"><Sk>Add tag</Sk></div>
+              <ul className="custom-tags-chips"><li className="custom-tag-input-item"><span className="custom-tag-input detail-skel-tag-pill">+ Add tag</span></li></ul>
             </div>
           )}
         </div>

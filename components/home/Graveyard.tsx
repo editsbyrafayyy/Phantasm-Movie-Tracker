@@ -23,7 +23,7 @@ export default function Graveyard({ films }: { films: HomeCard[] }) {
         />
       </div>
       <div className={`category-carousel-wrapper${rowFades(row)}`}>
-        <div className={`grave-track${dragging ? ' is-dragging' : ''}`} ref={trackRef} {...trackProps}>
+        <div className={`grave-track${dragging ? ' is-dragging' : ''}`} ref={trackRef} data-row-place="graveyard" {...trackProps}>
           {near && films.map((film, i) => (
             <IntentLink key={film.id} href={`/vault/${film.id}?from=%2F`} className={`grave cut-${i % 3}`} draggable={false}>
               <span className="grave-stone">

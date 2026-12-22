@@ -165,6 +165,7 @@ export default function ComingSoonRow({ films, today: serverToday, linkable = tr
         <div
           className={`category-scroll-track${isDragging ? ' is-dragging' : ''}`}
           ref={scrollRef}
+          data-row-place="coming-soon"
           onScroll={updateScrollState}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}

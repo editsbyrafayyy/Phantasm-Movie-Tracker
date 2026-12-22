@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Plus, Share2, Star } from 'lucide-react';
+import { ArrowLeft, Gauge, Plus, Share2, Star } from 'lucide-react';
 import ResumeLink from '@/components/ui/ResumeLink';
 import { useShare } from '@/components/ui/useShare';
 import { backdropZoom, fadeUp } from '@/lib/motion';
@@ -37,6 +37,8 @@ interface StreamDetailV3Props {
   today?: string;
   /** Signed in — guests are sent to /login before the player. */
   canStream?: boolean;
+  /** Your own entry for this title, when it's already in your vault. */
+  vaultEntry?: { id: string; total: number | null } | null;
 }
 
 /** Only allow same-origin relative paths as the back target. */
@@ -95,6 +97,7 @@ export default function StreamDetailV3({
   upcomingRelease = null,
   today: serverToday = '',
   canStream = false,
+  vaultEntry = null,
 }: StreamDetailV3Props) {
   const router = useRouter();
   const { share, toastEl } = useShare();
@@ -266,10 +269,25 @@ export default function StreamDetailV3({
 
               {canStream && (
                 <>
-                  <Link href={addHref} className="btn-secondary" title="Rate this title in your vault">
-                    <Plus size={16} aria-hidden="true" />
-                    Add to vault
-                  </Link>
+                  {vaultEntry ? (
+                    // Already logged: open your entry, or score it if it has no score yet.
+                    (vaultEntry.total ?? 0) > 0 ? (
+                      <Link href={`/vault/${vaultEntry.id}`} className="btn-secondary vdetail-your-score">
+                        In your vault
+                        <strong>{vaultEntry.total}</strong>
+                      </Link>
+                    ) : (
+                      <Link href={`/vault/rate?start=${vaultEntry.id}`} className="btn-secondary">
+                        <Gauge size={16} aria-hidden="true" />
+                        Score it
+                      </Link>
+                    )
+                  ) : (
+                    <Link href={addHref} className="btn-secondary" title="Rate this title in your vault">
+                      <Plus size={16} aria-hidden="true" />
+                      Add to vault
+                    </Link>
+                  )}
                   <WatchlistButton
                     tmdbId={movie.id}
                     mediaType={mediaType}

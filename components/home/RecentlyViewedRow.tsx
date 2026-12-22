@@ -195,7 +195,7 @@ export default function RecentlyViewedRow({ reserve = false }: { reserve?: boole
         </div>
       </div>
 
-      <div className="recently-viewed-row" ref={scrollRef} onScroll={updateScrollState}>
+      <div className="recently-viewed-row" ref={scrollRef} data-row-place="recently-viewed" onScroll={updateScrollState}>
         {items.map(item => (
           <IntentLink key={item.id} href={`/vault/${item.id}`} className="recently-viewed-card">
             <div className="recently-viewed-poster">

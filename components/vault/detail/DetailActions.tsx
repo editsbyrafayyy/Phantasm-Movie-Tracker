@@ -89,7 +89,7 @@ export default function DetailActions({
       )}
 
       {isOwner && (
-        <Link href={`/update?id=${entry.id}`} className="btn-secondary">
+        <Link href={(entry.total ?? 0) > 0 ? `/update?id=${entry.id}` : `/vault/rate?start=${entry.id}`} className="btn-secondary">
           {(entry.total ?? 0) > 0
             ? <><Pencil size={16} aria-hidden="true" />Edit</>
             : <><Gauge size={16} aria-hidden="true" />Score it</>}

@@ -97,7 +97,7 @@ export default function EntryTags({ entryId, initialTags, editable, onError }: E
             <input
               className="custom-tag-input"
               type="text"
-              placeholder="Add tag"
+              placeholder="+ Add tag"
               aria-label="Add a tag"
               value={input}
               onChange={e => setInput(e.target.value)}
