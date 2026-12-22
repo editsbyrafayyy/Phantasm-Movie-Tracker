@@ -11,7 +11,10 @@ export default function WatchlistLoading() {
         title="Watch"
         accent="later"
         subtitle={<Sk>11 titles saved. The shorter the candle, the longer it’s waited.</Sk>}
-        actions={<span className="btn-secondary skeleton sk"><i className="sk-icon" />Pick for tonight</span>}
+        actions={<>
+          <span className="btn-secondary skeleton sk"><i className="sk-icon" />Pick for tonight</span>
+          <span className="btn-secondary skeleton sk"><i className="sk-icon" />Edit list</span>
+        </>}
       />
 
       <div className="list-toolbar" aria-hidden="true">
@@ -31,7 +34,6 @@ export default function WatchlistLoading() {
                 <span className="watchlist-card-title"><Sk>Evil Dead Rise</Sk></span>
                 <div className="watchlist-card-meta"><Sk>2023 Added 5d ago</Sk></div>
               </div>
-              <div className="skel-watchlist-actions" />
             </div>
           </li>
         ))}

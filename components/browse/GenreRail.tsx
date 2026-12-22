@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Disc3 } from 'lucide-react';
 import OptionWheel from '@/components/browse/OptionWheel';
 
 interface GenreRailProps {
@@ -13,7 +14,6 @@ interface GenreRailProps {
 }
 
 const DESKTOP_QUERY = '(min-width: 769px)';
-const HOVER_INTENT_MS = 140;
 const CLOSE_ANIM_MS = 380;
 const CLOSE_GRACE_MS = 220;
 
@@ -21,16 +21,14 @@ const toGenre = (item: string) => (item === 'All' ? null : item);
 
 /**
  * Genre selection in three forms:
- *  - desktop resting rail: compact OptionWheel (keyboard operable in place)
- *  - desktop full-screen overlay: the big wheel + HUD, opened on hover/click
- *  - mobile: a horizontal row of .chip buttons (<GenreChips>, rendered in the content column)
+ *  - every width: the tuning dial across the top (<GenreChips>)
+ *  - desktop: a "Spin the wheel" button on the dial opens the full-screen OptionWheel + HUD
  */
 export default function GenreRail({ items, descriptions, genre, onSelect, isUnrestricted }: GenreRailProps) {
   const [isOpen, setIsOpen]     = useState(false);
   const [isActive, setIsActive] = useState(false);
   const [pending, setPending]   = useState<string>(genre ?? 'All');
 
-  const hoverTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const graceTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openRafRef     = useRef<number | null>(null);
@@ -43,7 +41,6 @@ export default function GenreRail({ items, descriptions, genre, onSelect, isUnre
 
   const openOverlay = useCallback(() => {
     if (!window.matchMedia(DESKTOP_QUERY).matches) return;
-    clearTimer(hoverTimerRef);
     clearTimer(graceTimerRef);
     clearTimer(closeTimerRef);
     returnFocusRef.current = document.activeElement as HTMLElement | null;
@@ -85,7 +82,7 @@ export default function GenreRail({ items, descriptions, genre, onSelect, isUnre
 
   // Clear every pending timer / frame on unmount.
   useEffect(() => () => {
-    [hoverTimerRef, closeTimerRef, graceTimerRef].forEach(r => { if (r.current) clearTimeout(r.current); });
+    [closeTimerRef, graceTimerRef].forEach(r => { if (r.current) clearTimeout(r.current); });
     if (openRafRef.current != null) cancelAnimationFrame(openRafRef.current);
     if (moveRafRef.current != null) cancelAnimationFrame(moveRafRef.current);
   }, []);
@@ -114,46 +111,17 @@ export default function GenreRail({ items, descriptions, genre, onSelect, isUnre
 
   return (
     <>
-      {/* ── Desktop resting rail ── */}
-      <aside
-        className="browse-genre-rail"
-        aria-label={`Filter by ${label.toLowerCase()}`}
-        onMouseEnter={() => {
-          clearTimer(hoverTimerRef);
-          hoverTimerRef.current = setTimeout(openOverlay, HOVER_INTENT_MS);
-        }}
-        onMouseLeave={() => clearTimer(hoverTimerRef)}
+      {/* ── Desktop: opens the full-screen wheel ── */}
+      <button
+        type="button"
+        className="genre-wheel-btn"
         onClick={openOverlay}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
       >
-        <p className="browse-genre-rail-label">{label}</p>
-        <div className="browse-genre-rail-wheel">
-          <OptionWheel
-            key={`resting-${genre ?? 'all'}`}
-            items={items}
-            defaultSelected={activeIndex}
-            ariaLabel={label}
-            side="left"
-            fontSize={1.05}
-            spacing={2.1}
-            inset={28}
-            curve={0.3}
-            tilt={4}
-            blur={0.25}
-            maxBlur={0.8}
-            fade={0.13}
-            minOpacity={0.22}
-            scaleFalloff={0.035}
-            smoothing={180}
-            activeColor="#e63232"
-            textColor="rgba(242,242,242,0.62)"
-            loop={false}
-            draggable
-            soundUrl=""
-            onSettle={(_i: number, item: string) => onSelect(toGenre(item))}
-          />
-        </div>
-        <p className="browse-genre-active-label" aria-hidden="true">{genre ?? 'All'}</p>
-      </aside>
+        <Disc3 size={16} aria-hidden="true" />
+        Spin the wheel
+      </button>
 
       {/* ── Desktop full-screen discovery overlay ── */}
       {isOpen && (
@@ -211,11 +179,10 @@ export default function GenreRail({ items, descriptions, genre, onSelect, isUnre
 }
 
 /**
- * Mobile genre filter: a tuning dial — genres set in display type on a scrolling
- * tick track, with a fixed needle at the centre. Tap a genre and the dial turns to
- * bring it under the needle (hidden on desktop, where the wheel does this job).
+ * Genre filter: a tuning dial — genres set in display type on a scrolling tick track,
+ * with a fixed needle at the centre. Pick a genre and the dial turns to bring it under the needle.
  */
-export function GenreChips({ items, genre, onSelect, isUnrestricted }: Omit<GenreRailProps, 'descriptions'>) {
+export function GenreChips({ items, genre, onSelect, isUnrestricted, wheel }: Omit<GenreRailProps, 'descriptions'> & { wheel?: ReactNode }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const placedRef = useRef(false);
   const active = genre ?? 'All';
@@ -234,9 +201,12 @@ export function GenreChips({ items, genre, onSelect, isUnrestricted }: Omit<Genr
 
   return (
     <div className="genre-dial">
-      <p className="genre-dial-label">
-        {label} <span className="genre-dial-current">{active}</span>
-      </p>
+      <div className="genre-dial-head">
+        <p className="genre-dial-label">
+          {label} <span className="genre-dial-current">{active}</span>
+        </p>
+        {wheel}
+      </div>
       <div className="genre-dial-window">
         <div ref={trackRef} className="genre-dial-track" role="group" aria-label={label}>
           {items.map(item => (

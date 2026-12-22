@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { gridPosterUrl } from '@/components/vault/posterSrc';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, Film, Flame, Play, Search } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Film, Flame, Pencil, Play, Search } from 'lucide-react';
 import { Gravestone } from '@/components/ui/HorrorIcons';
 import PageHeader from '@/components/ui/PageHeader';
 import WatchlistRemoveButton from '@/components/watchlist/WatchlistRemoveButton';
@@ -72,6 +72,8 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('custom');
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
+  // Arrows and bins only show while editing, so the cards stay clean the rest of the time.
+  const [editing, setEditing] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   /** Tonight's film, and the order the other candles go out in. */
   const [tonight, setTonight] = useState<{ id: string; out: Record<string, number> } | null>(null);
@@ -140,7 +142,21 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
       title="Watch"
       accent="later"
       subtitle={count > 0 ? `${count} title${count === 1 ? '' : 's'} saved. The shorter the candle, the longer it’s waited.` : undefined}
-      actions={filtered.length > 1 ? <button type="button" className="btn-secondary" onClick={pickForTonight}><Flame size={16} aria-hidden="true" />{chosen ? 'Pick again' : 'Pick for tonight'}</button> : undefined}
+      actions={count > 0 ? (
+        <>
+          {filtered.length > 1 && !editing && (
+            <button type="button" className="btn-secondary" onClick={pickForTonight}><Flame size={16} aria-hidden="true" />{chosen ? 'Pick again' : 'Pick for tonight'}</button>
+          )}
+          <button
+            type="button"
+            className={`btn-secondary${editing ? ' is-active' : ''}`}
+            aria-pressed={editing}
+            onClick={() => { setEditing(e => !e); setTonight(null); }}
+          >
+            {editing ? <><Check size={16} aria-hidden="true" />Done</> : <><Pencil size={16} aria-hidden="true" />Edit list</>}
+          </button>
+        </>
+      ) : undefined}
     />
   );
 
@@ -230,7 +246,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
           </button>
         </div>
       ) : (
-        <ul className={`watchlist-grid${chosen ? ' is-dark' : ''}`} ref={gridRef}>
+        <ul className={`watchlist-grid${chosen ? ' is-dark' : ''}${editing ? ' is-editing' : ''}`} ref={gridRef}>
           {filtered.map(item => {
             const index = listItems.findIndex(i => i.id === item.id);
             const href = `/stream/tmdb/${item.tmdb_id}?type=${item.media_type}&from=/watchlist`;
@@ -270,6 +286,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
                     </div>
                   </div>
 
+                  {editing && (
                   <div className="watchlist-card-actions">
                     {canReorder && (
                       <>
@@ -300,6 +317,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
                       onRemove={() => setListItems(prev => prev.filter(i => i.id !== item.id))}
                     />
                   </div>
+                  )}
                 </div>
               </li>
             );

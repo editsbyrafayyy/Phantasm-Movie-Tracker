@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Cassette from '@/components/forms/Cassette';
 import TapeIn from '@/components/forms/TapeIn';
 import RatingFormFields, {
+  ScoreDial,
   FormSubmitBar, validateRatingForm, type RatingForm, type RatingErrors,
 } from '@/components/forms/RatingFormFields';
 import { BLANK_FORM } from '@/components/forms/blankForm';
@@ -143,6 +144,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         onTitleChange={handleTitleChange}
         onOmdbSelect={handleOmdbSelect}
         onClearMatch={() => { setMatchedTitle(''); setField('omdbId', ''); }}
+        dialAside
         titleExtra={duplicate && (
           <div className="form-notice" role="status">
             <span>Already in your vault — &ldquo;{form.title.trim()}&rdquo; is logged.</span>
@@ -151,7 +153,10 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         )}
       />
 
-      <div className="label-maker">{tape}</div>
+      <div className="label-maker">
+        {tape}
+        <ScoreDial form={form} disabled={loading} onField={setField} aside />
+      </div>
 
       <FormSubmitBar total={total} loading={loading} label="Add to vault" problem={problem} />
 

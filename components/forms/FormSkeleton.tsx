@@ -36,11 +36,9 @@ export function FormFieldsSkeleton({ tape = false }: { tape?: boolean }) {
 
       <div className="form-section form-fieldset">
         <p className="form-label">Scores</p>
-        <div className="turn-dial">
-          <div className="skel-turn"><i /></div>
-          <div className="skel-turn-readout" />
+        <div className={tape ? 'turn-dial-inline' : undefined}>
+          <TurnSkeleton />
         </div>
-        <p className="turn-hint">Tap a category, then drag the ring. Or type exact scores below.</p>
         <div className="score-grid">
           {SCORE_FIELDS.map(f => (
             <div key={f.key} className="score-entry">
@@ -57,7 +55,12 @@ export function FormFieldsSkeleton({ tape = false }: { tape?: boolean }) {
         <div className="skeleton skel-form-notes" />
       </div>
 
-      {tape && <div className="label-maker"><Cassette form={BLANK_FORM} total={0} poster={null} year={null} /></div>}
+      {tape && (
+        <div className="label-maker">
+          <Cassette form={BLANK_FORM} total={0} poster={null} year={null} />
+          <TurnSkeleton aside />
+        </div>
+      )}
 
       <div className="form-submit-bar">
         <div className="form-submit-row">
@@ -68,6 +71,18 @@ export function FormFieldsSkeleton({ tape = false }: { tape?: boolean }) {
           <div className="skeleton skel-form-submit" />
         </div>
       </div>
+    </div>
+  );
+}
+
+function TurnSkeleton({ aside = false }: { aside?: boolean }) {
+  return (
+    <div className={`turn-dial-slot${aside ? ' is-aside' : ''}`}>
+      <div className="turn-dial">
+        <div className="skel-turn"><i /></div>
+        <div className="skel-turn-readout" />
+      </div>
+      <p className="turn-hint">Tap a category, then drag the ring. Or type exact scores {aside ? 'on the left' : 'below'}.</p>
     </div>
   );
 }

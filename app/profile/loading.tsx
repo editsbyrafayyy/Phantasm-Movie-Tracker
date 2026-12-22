@@ -24,13 +24,20 @@ export default function ProfileLoading() {
         <HeadlineSkeleton labels={['Films rated', 'Average score', 'Hours watched', 'Rated Peak']} />
       </section>
 
-      <section className="profile-section" aria-hidden="true">
+      {/* You: a link to Taste. Friends: their own stats. */}
+      <section className="profile-section profile-taste-link for-owner" aria-hidden="true">
+        <p className="profile-taste-link-text"><Sk>Your top 10, hot takes and the rest of your numbers live on Taste, where your friends see them too.</Sk></p>
+        <span className="btn-secondary skeleton sk"><i className="sk-icon" />Open Taste</span>
+      </section>
+      <section className="profile-section for-friend" aria-hidden="true">
         <PageHeader as="section" title="Your" accent="taste" eyebrow="Statistics" className="profile-section-head" />
         <div className="profile-grid">
           <CardSkeleton size="is-year" wide />
           <CardSkeleton size="is-films" title="Your top 10 films" wide />
-          <CardSkeleton title="Subgenres" />
-          <CardSkeleton title="What you reward" />
+          <div className="stat-columns">
+            <CardSkeleton title="Subgenres" />
+            <CardSkeleton title="What you reward" />
+          </div>
         </div>
       </section>
     </div>

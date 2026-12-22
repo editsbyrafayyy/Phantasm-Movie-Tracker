@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { OWNER_ID } from '@/lib/guards';
@@ -9,6 +10,7 @@ import CalendarHeatmap from '@/components/stats/CalendarHeatmap';
 import ProfileAvatar   from '@/components/profile/ProfileAvatar';
 import ProfileEdit     from '@/components/profile/ProfileEdit';
 import ExportButton    from '@/components/profile/ExportButton';
+import SetHint         from '@/components/ui/SetHint';
 import VaultHealthCheckModal from '@/components/profile/VaultHealthCheckModal';
 import PasswordReset   from '@/components/profile/PasswordReset';
 import SignOutButton   from '@/components/profile/SignOutButton';
@@ -79,6 +81,8 @@ export default async function ProfilePage() {
   return (
     <div className="profile-page page-container">
       <h1 className="sr-only">Profile</h1>
+      {/* The loading screen shows you a link to Taste and friends their stats: remember which. */}
+      <SetHint name="friend" on={!isOwner} />
 
       <section className="profile-hero casefile" aria-label="Account">
         <span className="casefile-tab" aria-hidden="true">Case file</span>
@@ -117,18 +121,28 @@ export default async function ProfilePage() {
         )}
       </section>
 
-      {entries.length > 0 ? (
+      {entries.length > 0 && isOwner ? (
+        // Your full stats are the Taste page; the case file above keeps the headline numbers.
+        <section className="profile-section profile-taste-link" aria-label="Your taste">
+          <p className="profile-taste-link-text">
+            Your top 10, hot takes and the rest of your numbers live on <strong>Taste</strong>, where your friends see them too.
+          </p>
+          <Link href="/taste" className="btn-secondary">Open Taste <ArrowRight size={16} aria-hidden="true" /></Link>
+        </section>
+      ) : entries.length > 0 ? (
         <section className="profile-section" aria-label="Statistics">
             <PageHeader as="section" title="Your" accent="taste" eyebrow="Statistics" className="profile-section-head" />
             <div className="profile-grid">
               {stats.year && <YearCard data={stats.year} />}
               <TopTenRow films={stats.topRated} series={stats.topSeries} />
-              <SubgenreCard data={stats.subgenres} />
-              <CategoryCard data={stats.categories} />
-              <HotTakes above={stats.hotTakes.above} below={stats.hotTakes.below} />
-              <DirectorsCard data={stats.directors} />
-              <DecadesCard data={stats.decades} />
-              <HabitsCard pace={stats.pace} runtime={stats.runtime} />
+              <div className="stat-columns">
+                <SubgenreCard data={stats.subgenres} />
+                <CategoryCard data={stats.categories} />
+                <HotTakes above={stats.hotTakes.above} below={stats.hotTakes.below} />
+                <DirectorsCard data={stats.directors} />
+                <DecadesCard data={stats.decades} />
+                <HabitsCard pace={stats.pace} runtime={stats.runtime} />
+              </div>
               <CalendarHeatmap year={new Date().getFullYear()} dates={entries.map(e => e.created_at)} />
             </div>
         </section>

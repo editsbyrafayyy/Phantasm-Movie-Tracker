@@ -62,17 +62,20 @@ export default async function TastePage() {
             <div className="profile-grid">
               {/* The films are on the board; this is only here once a series has been scored. */}
               <TopTenRow films={exhibits.length < 3 ? stats.topRated : []} series={stats.topSeries} voice="me" />
-              <HotTakes above={stats.hotTakes.above} below={stats.hotTakes.below} voice="me" />
-              <SubgenreCard data={stats.subgenres} />
-              <CategoryCard data={stats.categories} voice="me" />
-              <DirectorsCard data={stats.directors} voice="me" />
-              <DecadesCard data={stats.decades} />
+              {/* Two balanced columns: each card is as tall as it needs, with no gaps beside short ones. */}
+              <div className="stat-columns">
+                <HotTakes above={stats.hotTakes.above} below={stats.hotTakes.below} voice="me" />
+                <SubgenreCard data={stats.subgenres} />
+                <CategoryCard data={stats.categories} voice="me" />
+                <DirectorsCard data={stats.directors} voice="me" />
+                <DecadesCard data={stats.decades} />
+                <HabitsCard pace={stats.pace} runtime={stats.runtime} />
+                <section className="stat-card" aria-labelledby="taste-scoring">
+                  <h3 id="taste-scoring" className="stat-card-label">How I score</h3>
+                  <ScoreGuide />
+                </section>
+              </div>
               {stats.year && <YearCard data={stats.year} />}
-              <HabitsCard pace={stats.pace} runtime={stats.runtime} />
-              <section className="stat-card" aria-labelledby="taste-scoring">
-                <h3 id="taste-scoring" className="stat-card-label">How I score</h3>
-                <ScoreGuide />
-              </section>
               <CalendarHeatmap year={new Date().getFullYear()} dates={entries.map(e => e.created_at)} />
             </div>
           </section>

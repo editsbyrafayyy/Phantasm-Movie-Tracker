@@ -34,11 +34,29 @@ interface RatingFormFieldsProps {
   titleExtra?:    ReactNode;
   /** Rendered under the subgenre select (e.g. your average). */
   subgenreExtra?: ReactNode;
+  /** Wide screens show the dial beside the form (<ScoreDial aside />), so hide this one there. */
+  dialAside?:     boolean;
+}
+
+/** The scoring ring. `aside`: the copy that sits beside the form on wide screens. */
+export function ScoreDial({ form, disabled, onField, aside = false }: Pick<RatingFormFieldsProps, 'form' | 'disabled' | 'onField'> & { aside?: boolean }) {
+  return (
+    <div className={`turn-dial-slot${aside ? ' is-aside' : ''}`}>
+      <TurnDial
+        scores={SCORE_FIELDS.map(f => (form[f.key] === '' ? null : Number(form[f.key])))}
+        bonus={form.bonus === 1}
+        total={computeTotal(form)}
+        onScore={(i, v) => onField(SCORE_FIELDS[i].key, v)}
+        disabled={disabled}
+      />
+      <p className="turn-hint">Tap a category, then drag the ring. Or type exact scores {aside ? 'on the left' : 'below'}.</p>
+    </div>
+  );
 }
 
 /** The shared field set for the add + edit rating forms. */
 export default function RatingFormFields({
-  form, errors, disabled, onField, onTitleChange, onOmdbSelect, onClearMatch, titleExtra, subgenreExtra,
+  form, errors, disabled, onField, onTitleChange, onOmdbSelect, onClearMatch, titleExtra, subgenreExtra, dialAside = false,
 }: RatingFormFieldsProps) {
   return (
     <>
@@ -115,14 +133,9 @@ export default function RatingFormFields({
 
       <fieldset className="form-section form-fieldset">
         <legend className="form-label">Scores</legend>
-        <TurnDial
-          scores={SCORE_FIELDS.map(f => (form[f.key] === '' ? null : Number(form[f.key])))}
-          bonus={form.bonus === 1}
-          total={computeTotal(form)}
-          onScore={(i, v) => onField(SCORE_FIELDS[i].key, v)}
-          disabled={disabled}
-        />
-        <p className="turn-hint">Tap a category, then drag the ring. Or type exact scores below.</p>
+        <div className={dialAside ? 'turn-dial-inline' : undefined}>
+          <ScoreDial form={form} disabled={disabled} onField={onField} />
+        </div>
         <div className="score-grid">
           {SCORE_FIELDS.map(f => (
             <ScoreField

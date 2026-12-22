@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Copy, Gauge, Layers, Link2, Pencil, Pin, Play, Plus, Share2, Trash2 } from 'lucide-react';
+import MoreMenu, { type MoreMenuItem } from '@/components/ui/MoreMenu';
 import type { Entry } from '@/lib/types';
 
 interface DetailActionsProps {
@@ -34,6 +35,17 @@ export default function DetailActions({
       ? `/add?tmdbId=${movie.tmdb_id}&type=${movie.media_type ?? 'movie'}&title=${encodeURIComponent(title)}`
       : `/add?title=${encodeURIComponent(title)}`;
 
+  // Phones keep the main action and your own score in the row; the rest go in the menu.
+  const more: MoreMenuItem[] = [
+    ...(canStream ? [{ label: 'Save to stack', icon: <Layers size={16} aria-hidden="true" />, onSelect: onSaveToStack }] : []),
+    ...(isSiteOwner ? [{ label: mustWatch ? 'Unmark must watch' : 'Mark must watch', icon: <Pin size={16} aria-hidden="true" />, onSelect: onToggleMustWatch, disabled: togglingMustWatch }] : []),
+    ...(canStream ? [
+      { label: 'Copy summary', icon: <Copy size={16} aria-hidden="true" />, onSelect: onCopySummary },
+      { label: 'Copy link', icon: <Link2 size={16} aria-hidden="true" />, onSelect: onCopyLink },
+    ] : []),
+    ...(canStream && isOwner ? [{ label: 'Delete entry', icon: <Trash2 size={16} aria-hidden="true" />, onSelect: onDelete, danger: true }] : []),
+  ];
+
   return (
     <>
       {streamId && canStream && (
@@ -56,7 +68,7 @@ export default function DetailActions({
               Add to my vault
             </Link>
           ))}
-          <button type="button" onClick={onSaveToStack} className="btn-secondary">
+          <button type="button" onClick={onSaveToStack} className="btn-secondary vdetail-desk">
             <Layers size={16} aria-hidden="true" />
             Save to stack
           </button>
@@ -68,7 +80,7 @@ export default function DetailActions({
           type="button"
           onClick={onToggleMustWatch}
           disabled={togglingMustWatch}
-          className={`btn-secondary${mustWatch ? ' is-active' : ''}`}
+          className={`btn-secondary vdetail-desk${mustWatch ? ' is-active' : ''}`}
           aria-pressed={mustWatch}
         >
           <Pin size={16} fill={mustWatch ? 'currentColor' : 'none'} aria-hidden="true" />
@@ -92,7 +104,7 @@ export default function DetailActions({
       )}
 
       {canStream && (
-        <span className="vdetail-icon-actions">
+        <span className="vdetail-icon-actions vdetail-desk">
           <button type="button" onClick={onCopySummary} className="icon-btn" aria-label="Copy summary" data-tip="Copy summary">
             <Copy size={16} aria-hidden="true" />
           </button>
@@ -106,6 +118,8 @@ export default function DetailActions({
           )}
         </span>
       )}
+
+      {more.length > 0 && <MoreMenu items={more} className="vdetail-more" />}
     </>
   );
 }

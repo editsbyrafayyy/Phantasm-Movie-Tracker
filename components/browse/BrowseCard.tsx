@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import IntentLink from '@/components/ui/IntentLink';
 import { Plus } from 'lucide-react';
@@ -15,9 +18,12 @@ interface BrowseCardProps {
   canSave:   boolean;
 }
 
+const HOLD_MS = 450;
+
 /**
  * Poster card for the discovery grid. The poster/title link and the quick
  * actions are siblings (no interactive elements nested inside the link).
+ * Mouse: the actions show on hover. Touch: a long press shows them; a tap opens the title.
  */
 export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCardProps) {
   const title  = movie.title || movie.name || 'Untitled';
@@ -25,8 +31,41 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
   const year   = date?.slice(0, 4);
   const poster = movie.poster_path ? `https://image.tmdb.org/t/p/w342${movie.poster_path}` : null;
 
+  const card = useRef<HTMLElement>(null);
+  const [revealed, setRevealed] = useState(false);
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const held = useRef(false);
+  const stop = () => { if (hold.current) clearTimeout(hold.current.timer); hold.current = null; };
+
+  // A tap anywhere else puts the buttons away again.
+  useEffect(() => {
+    if (!revealed) return;
+    const away = (e: PointerEvent) => { if (!card.current?.contains(e.target as Node)) setRevealed(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [revealed]);
+  useEffect(() => stop, []);
+
+  const touch = canSave ? {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      held.current = false;
+      stop();
+      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held.current = true; setRevealed(true); navigator.vibrate?.(8); }, HOLD_MS) };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const h = hold.current;
+      if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) stop();
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onContextMenu: (e: React.MouseEvent) => { if (held.current || hold.current) e.preventDefault(); },
+    // The press that showed the buttons doesn't also open the title.
+    onClickCapture: (e: React.MouseEvent) => { if (held.current) { e.preventDefault(); e.stopPropagation(); held.current = false; } },
+  } : {};
+
   return (
-    <article className="browse-card">
+    <article ref={card} className={`browse-card${revealed ? ' is-revealed' : ''}`} {...touch}>
       <IntentLink
         href={`/stream/tmdb/${movie.id}?type=${mediaType}&from=${encodeURIComponent(from)}`}
         className="browse-card-link"

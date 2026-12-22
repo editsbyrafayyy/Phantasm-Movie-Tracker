@@ -84,13 +84,14 @@ export default function DetailSkeleton({ kind }: { kind: 'vault' | 'stream' }) {
                   <>
                     <span className="btn-primary vdetail-watch-btn skeleton sk for-member"><i className="sk-icon" />Watch now</span>
                     <Button className="for-friend">Add to my vault</Button>
-                    <Button className="for-member">Save to stack</Button>
-                    <Button className="for-owner">Mark must watch</Button>
+                    <Button className="for-member vdetail-desk">Save to stack</Button>
+                    <Button className="for-owner vdetail-desk">Mark must watch</Button>
                     <Button className="for-owner">{scored ? 'Edit' : 'Score it'}</Button>
                     <Button className="for-guest">Share</Button>
-                    <span className="vdetail-icon-actions for-member">
+                    <span className="vdetail-icon-actions vdetail-desk for-member">
                       <span className="icon-btn skeleton sk" /><span className="icon-btn skeleton sk" /><span className="icon-btn skeleton sk for-owner" />
                     </span>
+                    <span className="more-menu vdetail-more for-member"><span className="icon-btn more-menu-btn skeleton sk" /></span>
                   </>
                 )}
               </div>

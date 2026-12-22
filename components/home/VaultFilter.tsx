@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import IntentLink from '@/components/ui/IntentLink';
-import { Search, X, Film, Plus } from 'lucide-react';
+import { Search, X, Film, Plus, ArrowRight } from 'lucide-react';
 import TapeStack from '@/components/ui/TapeStack';
 import { VERDICTS } from '@/components/vault/verdict';
 import { SUBGENRE_HEX } from '@/lib/config';
@@ -267,7 +267,18 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
         /* ── The stack ─────────────────────────────────────────────────── */
         <>
           {filteredEntries.length > 0 && (
-            <TapeStack key={`${genreFilter}|${recFilter}`} films={filteredEntries} from="%2F" cut={60} preview />
+            <TapeStack
+              key={`${genreFilter}|${recFilter}`}
+              films={filteredEntries}
+              from="%2F"
+              cut={24}
+              preview
+              foot={(
+                <Link href="/vault?of=owner" className="btn-secondary tape-vault-link">
+                  Open the vault <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              )}
+            />
           )}
 
           {filteredEntries.length === 0 && (

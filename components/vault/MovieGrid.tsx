@@ -7,6 +7,7 @@ import { Copy, LayoutGrid, ListChecks, Rows3 } from 'lucide-react';
 import MovieCard from './MovieCard';
 import VaultShelf from './VaultShelf';
 import StripLight from './StripLight';
+import VaultJumps, { groupId, type JumpTarget } from './VaultJumps';
 import { groupFilms, parseVaultQuery, vaultQuery, type VaultView } from './vaultQuery';
 import { VIEW_COOKIE } from './viewCookie';
 import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState } from './VaultFilters';
@@ -138,6 +139,14 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
   const groups = useMemo(() => groupFilms(filtered, sort, limit), [filtered, sort, limit]);
   const firstIndex = groups.map((_, g) => groups.slice(0, g).reduce((n, x) => n + x.films.length, 0));
 
+  // Every heading, drawn or not yet, for the jump strip.
+  const targets = useMemo<JumpTarget[]>(() => groupFilms(filtered, sort, Infinity).reduce<JumpTarget[]>((list, g) => {
+    const prev = list[list.length - 1];
+    list.push({ key: g.key, label: g.label, count: g.count, start: prev ? prev.start + prev.count : 0, verdict: sort === 'verdict' ? g.films[0]?.recommend : null });
+    return list;
+  }, []), [filtered, sort]);
+  const jumps = targets.length > 1 && !!targets[0].label;
+
   // Sticky toolbar: only show the glass band once it is actually stuck under the navbar.
   const stickRef = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
@@ -213,7 +222,7 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
       <SubgenreDistributionBar entries={entries} activeGenre={filters.genre} onSelectGenre={filterBySubgenre} />
 
       <div ref={stickRef} className="vault-stick-sentinel" aria-hidden="true" />
-      <div className={`vault-filter-bar${stuck ? ' is-stuck' : ''}`}>
+      <div className={`vault-filter-bar${stuck ? ' is-stuck' : ''}${jumps ? ' has-jumps' : ''}`}>
         <VaultFilters
           filters={filters}
           onChange={patchFilters}
@@ -223,6 +232,7 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
           actions={toolbarActions}
         />
       </div>
+      {jumps && <VaultJumps targets={targets} loaded={limit} onNeed={n => setLimit(l => Math.max(l, n))} />}
 
       {filtered.length === 0 ? (
         entries.length === 0 ? (
@@ -251,6 +261,7 @@ export default function MovieGrid({ entries, savedView, of }: MovieGridProps) {
             {groups.map((g, gi) => (
               <section
                 key={g.key}
+                id={g.label ? groupId(g.key) : undefined}
                 className={`vault-group${sort === 'verdict' && g.films[0]?.recommend ? ` is-${g.films[0].recommend.toLowerCase()}` : ''}`}
                 aria-label={g.label || 'Films'}
               >

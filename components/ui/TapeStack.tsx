@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { HomeCard } from '@/lib/types';
 import Tape from '@/components/ui/Tape';
 import { VERDICT_SHORT, verdictColor } from '@/components/vault/verdict';
@@ -18,10 +18,12 @@ interface TapeStackProps {
   cut?:       number;
   /** Wide screens: the cover of the tape you're pointing at, beside the stack. */
   preview?:   boolean;
+  /** A link set beside the "Show all" button. */
+  foot?:      ReactNode;
 }
 
 /** Tapes stacked flat, in as many columns as fit. Titles read left to right. */
-export default function TapeStack({ films, from, currentId, missing = 0, cut, preview = false }: TapeStackProps) {
+export default function TapeStack({ films, from, currentId, missing = 0, cut, preview = false, foot }: TapeStackProps) {
   const [open, setOpen] = useState(false);
   const [pointed, setPointed] = useState<string | null>(null);
   const cutting = !!cut && !open && films.length > PHONE_CUT;
@@ -41,10 +43,15 @@ export default function TapeStack({ films, from, currentId, missing = 0, cut, pr
           {shown.map(f => <li key={f.id}><Tape film={f} from={from} current={f.id === currentId} /></li>)}
           {missing > 0 && <li className="tape-slot">{missing} more not logged yet</li>}
         </ul>
-        {cutting && (
-          <button type="button" className={`btn-secondary tape-more${films.length <= cut! ? ' is-phone' : ''}`} onClick={() => setOpen(true)}>
-            Show all {films.length}
-          </button>
+        {(cutting || foot) && (
+          <div className="tape-more-row">
+            {cutting && (
+              <button type="button" className={`btn-secondary tape-more${films.length <= cut! ? ' is-phone' : ''}`} onClick={() => setOpen(true)}>
+                Show all {films.length}
+              </button>
+            )}
+            {foot}
+          </div>
         )}
       </div>
       {film && (

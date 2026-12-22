@@ -41,7 +41,7 @@ export function VaultSkeleton({ count = 12, of }: { count?: number; of?: string 
           </ul>
         </div>
 
-        <div className="vault-filter-bar">
+        <div className="vault-filter-bar has-jumps">
           <div className="vault-toolbar">
             <div className="vault-toolbar-row">
               <div className="vault-search-wrap"><div className="vault-search skeleton sk" /></div>
@@ -57,6 +57,11 @@ export function VaultSkeleton({ count = 12, of }: { count?: number; of?: string 
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+        <div className="vault-jumps">
+          <div className="vault-jumps-row">
+            {['Peak 33', 'Recommended 114', 'Skip 89', 'Garbage 40'].map(j => <span key={j} className="vault-jump"><Sk>{j}</Sk></span>)}
           </div>
         </div>
 

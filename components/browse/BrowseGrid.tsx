@@ -38,14 +38,6 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
 
   return (
     <div className="browse-layout">
-      <GenreRail
-        items={genres.items}
-        descriptions={genres.descriptions}
-        genre={feed.genre}
-        onSelect={feed.selectGenre}
-        isUnrestricted={isUnrestricted}
-      />
-
       <div className="browse-container browse-container--inset">
         <PageHeader
           title="Stream"
@@ -60,6 +52,15 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
           genre={feed.genre}
           onSelect={feed.selectGenre}
           isUnrestricted={isUnrestricted}
+          wheel={(
+            <GenreRail
+              items={genres.items}
+              descriptions={genres.descriptions}
+              genre={feed.genre}
+              onSelect={feed.selectGenre}
+              isUnrestricted={isUnrestricted}
+            />
+          )}
         />
 
         <BrowseToolbar
