@@ -27,3 +27,18 @@ export function returnPlace(query: string): VaultPlace | null {
   return place?.query === query ? place : null;
 }
 export const vaultHref = (query: string) => (query ? `/vault?${query}` : '/vault');
+
+/**
+ * The films in the order the vault showed them, noted as one is opened, so the film page can
+ * step to the next or previous one in that same list ("12 of 33").
+ */
+const SEQ_KEY = 'vault_sequence';
+export interface VaultSequence { query: string; films: { id: string; title: string }[] }
+
+export function saveSequence(seq: VaultSequence) {
+  try { sessionStorage.setItem(SEQ_KEY, JSON.stringify(seq)); } catch { /* storage blocked */ }
+}
+/** Raw, so it can be a stable snapshot for useSyncExternalStore. */
+export function readSequenceRaw(): string | null {
+  try { return sessionStorage.getItem(SEQ_KEY); } catch { return null; }
+}

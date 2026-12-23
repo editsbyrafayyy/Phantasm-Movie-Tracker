@@ -26,7 +26,7 @@ export function VaultSkeleton({ count = 12, of }: { count?: number; of?: string 
         <header className="page-header page-header-page">
           <div className="page-header-text">
             <p className="page-header-eyebrow"><Sk>276 films logged</Sk></p>
-            <p className="page-header-title not-friend">The Vault</p>
+            <p className="page-header-title not-friend">The <em className="page-header-accent">vault</em></p>
             <p className="page-header-title for-friend">{of === 'owner' ? `${OWNER}’s` : 'Your'} <em className="page-header-accent">vault</em></p>
           </div>
           <div className="page-header-actions for-friend">{switcher}</div>

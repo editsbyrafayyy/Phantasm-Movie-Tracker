@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Skull } from 'lucide-react';
 import { HauntedHouse, Coffin, WatchingEye, Gravestone, SkeletonKey, type IconComponent } from '@/components/ui/HorrorIcons';
 import { setHint } from '@/lib/visitorHints';
@@ -38,6 +38,29 @@ export default function MobileBottomNav() {
     if (!user) setHint('friend', false);
   }, [user, loading]);
 
+  // Scrolling down through a page, the bar steps out of the way; any scroll up brings it back.
+  // It stays put near the top or the end of the page, and whenever a bar of actions sits on it.
+  const [tucked, setTucked] = useState<string | null>(null);   // the page it was tucked on
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const dy = y - last;
+      if (Math.abs(dy) < 8) return;
+      last = y;
+      const nearEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 120;
+      const barOnIt = document.querySelector('.form-submit-bar, .edit-bar, .vault-bulk-bar, .tonight-bar, .update-bar, .hold-hint, .install-tip');
+      setTucked(dy > 0 && y > 160 && !nearEnd && !barOnIt ? window.location.pathname : null);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(read); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, []);
+  // A new page always starts with the bar showing.
+  const isTucked = tucked !== null && tucked === pathname;
+
   // Until we know, both sets are here and CSS shows the one this browser had last time.
   const tabs = [
     ...(loading || user ? MEMBER_TABS.map(t => ({ ...t, only: 'for-member' })) : []),
@@ -50,7 +73,7 @@ export default function MobileBottomNav() {
   }
 
   return (
-    <nav className="mobile-bottom-nav" aria-label="Primary">
+    <nav className={`mobile-bottom-nav${isTucked ? ' is-tucked' : ''}`} aria-label="Primary">
       {tabs.map(({ href, label, icon: Icon, primary, only }) => {
         const active = isActive(href);
         return (

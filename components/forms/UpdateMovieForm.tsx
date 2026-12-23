@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Toast, { type ToastType } from '@/components/ui/Toast';
@@ -10,22 +10,21 @@ import RatingFormFields, {
   FormSubmitBar, validateRatingForm, type RatingForm, type RatingErrors,
 } from '@/components/forms/RatingFormFields';
 import { SCORE_FIELDS, computeTotal } from '@/lib/config';
+import { DraftNote, clearFormDraft, readFormDraft, sameForm, writeFormDraft } from '@/components/forms/formDraft';
 import type { Entry, OmdbSearchHit } from '@/lib/types';
 
 type ScoreSnapshot = Pick<RatingForm, typeof SCORE_FIELDS[number]['key'] | 'bonus'>;
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
-const draftKey = (id: string) => `vault_draft_note_${id}`;
-
-function readDraft(id: string): string | null {
-  try { return localStorage.getItem(draftKey(id)); } catch { return null; }
+/** Older versions kept only the notes, under this key: still read once, then replaced. */
+const noteKey = (id: string) => `vault_draft_note_${id}`;
+function readNoteDraft(id: string): string | null {
+  try { return localStorage.getItem(noteKey(id)); } catch { return null; }
 }
-function writeDraft(id: string, value: string) {
-  try {
-    if (value) localStorage.setItem(draftKey(id), value);
-    else localStorage.removeItem(draftKey(id));
-  } catch { /* storage unavailable */ }
+function clearNoteDraft(id: string) {
+  try { localStorage.removeItem(noteKey(id)); } catch { /* storage unavailable */ }
 }
+const draftOf = (id: string) => `update_${id}`;
 
 export default function UpdateMovieForm() {
   const searchParams = useSearchParams();
@@ -57,6 +56,10 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
   const [showReveal, setShowReveal] = useState(false);
   const [toast,      setToast]      = useState<{ message: string; type: ToastType } | null>(null);
   const [errors,     setErrors]     = useState<RatingErrors>({});
+  /** The entry as saved, to tell a real draft from no changes and to go back to. */
+  const [loaded,     setLoaded]     = useState<RatingForm | null>(null);
+  const [restored,   setRestored]   = useState(false);
+  const touched = useRef(false);
 
   // Load the entry being edited
   useEffect(() => {
@@ -81,15 +84,23 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
         setPrevTotal(data.total ?? null);
         setPrevScores(scores);
         setMatchedTitle(title);
-        setForm({
+        const saved: RatingForm = {
           ...scores,
           title,
           omdbId:       data.movie?.omdb_id ?? '',
           subgenre:     data.subgenre      ?? '',
           secondaryTag: data.secondary_tag ?? '',
           recommend:    data.recommend     ?? '',
-          notes:        readDraft(entryId) ?? data.notes ?? '',
-        });
+          notes:        data.notes         ?? '',
+        };
+        // Unsaved changes from last time come back, with a way to drop them.
+        const draft = readFormDraft(draftOf(entryId))?.form
+          ?? (readNoteDraft(entryId) !== null ? { ...saved, notes: readNoteDraft(entryId)! } : null);
+        const resume = draft && !sameForm(draft, saved) ? draft : null;
+        setLoaded(saved);
+        setForm(resume ?? saved);
+        setRestored(!!resume);
+        if (draft?.title && resume) setMatchedTitle(draft.title);
         setStatus('ready');
       })
       .catch(err => {
@@ -128,13 +139,34 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
     return rest.length && !prevTotal ? { next: rest[0], left: rest.length } : null;
   }, [myEntries, entryId, prevTotal]);
 
+  // Keep the draft as you go (a moment after you stop); none when it matches what's saved.
+  useEffect(() => {
+    if (!touched.current || !form || !loaded || loading) return;
+    const t = setTimeout(() => {
+      if (sameForm(form, loaded)) clearFormDraft(draftOf(entryId));
+      else writeFormDraft(draftOf(entryId), form);
+      clearNoteDraft(entryId);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [form, loaded, loading, entryId]);
+
+  function discardDraft() {
+    clearFormDraft(draftOf(entryId));
+    clearNoteDraft(entryId);
+    touched.current = false;
+    if (loaded) { setForm(loaded); setMatchedTitle(loaded.title); }
+    setErrors({});
+    setRestored(false);
+  }
+
   function setField<K extends keyof RatingForm>(key: K, value: RatingForm[K]) {
+    touched.current = true;
     setForm(prev => (prev ? { ...prev, [key]: value } : prev));
-    if (key === 'notes') writeDraft(entryId, String(value));
     if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
   }
 
   function handleTitleChange(title: string) {
+    touched.current = true;
     setForm(prev => prev ? {
       ...prev,
       title,
@@ -144,6 +176,7 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
   }
 
   function handleOmdbSelect(hit: OmdbSearchHit) {
+    touched.current = true;
     setMatchedTitle(hit.title);
     setForm(prev => (prev ? { ...prev, title: hit.title, omdbId: hit.imdbID } : prev));
     if (errors.title) setErrors(prev => ({ ...prev, title: undefined }));
@@ -179,7 +212,9 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
         return;
       }
 
-      writeDraft(entryId, '');
+      touched.current = false;
+      clearFormDraft(draftOf(entryId));
+      clearNoteDraft(entryId);
       if (next) router.push(`/update?id=${next.id}`);
       else if (computeTotal(form) > 0) setShowReveal(true);
       else router.push(`/vault/${entryId}`);
@@ -217,6 +252,7 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
 
   return (
     <form onSubmit={handleSubmit} className="movie-form" noValidate>
+      {restored && <DraftNote onDiscard={discardDraft} />}
       <RatingFormFields
         form={form}
         errors={errors}
@@ -245,7 +281,7 @@ function UpdateMovieFormInner({ entryId }: { entryId: string }) {
           <button
             type="button"
             className="link-btn form-restore-btn"
-            onClick={() => setForm(prev => (prev ? { ...prev, ...prevScores } : prev))}
+            onClick={() => { touched.current = true; setForm(prev => (prev ? { ...prev, ...prevScores } : prev)); }}
             disabled={loading}
           >
             Restore previous scores ({prevTotal}/10)

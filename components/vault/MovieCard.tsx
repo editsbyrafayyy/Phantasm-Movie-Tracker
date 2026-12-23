@@ -1,7 +1,8 @@
 'use client';
 
 import PosterProgress from '@/components/ui/PosterProgress';
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from '@/components/ui/FadeImage';
 import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
@@ -14,6 +15,9 @@ import ScoreDial from '@/components/dial/ScoreDial';
 import { useDialInspector } from '@/components/dial/DialInspector';
 import { VERDICT_LABEL, VERDICT_SHORT, verdictColor } from './verdict';
 import { formatRuntime } from './format';
+
+const CardActions = dynamic(() => import('./CardActions'), { ssr: false });
+const HOLD_MS = 450;
 
 /** Cards on the first screen rise into place; later ones are just there. */
 const RISING = 20;
@@ -37,8 +41,32 @@ interface MovieCardProps {
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
 
 function MovieCard({ entry, index, priority = false, selectMode = false, selected = false, onToggleSelect, onSubgenreClick, fresh = false, canSave = false }: MovieCardProps) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const pathname = usePathname();
+  // Touch: a long press on the poster offers quick actions (a tap still opens the film).
+  // Counts presses, so a press while the last one's message is still up opens a fresh sheet.
+  const [actions, setActions] = useState(0);
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const held = useRef(false);
+  const stopHold = () => { if (hold.current) clearTimeout(hold.current.timer); hold.current = null; };
+  useEffect(() => stopHold, []);
+  const press = selectMode ? {} : {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      held.current = false;
+      stopHold();
+      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { held.current = true; navigator.vibrate?.(8); setActions(n => n + 1); }, HOLD_MS) };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const h = hold.current;
+      if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) stopHold();
+    },
+    onPointerUp: stopHold,
+    onPointerCancel: stopHold,
+    onContextMenu: (e: React.MouseEvent) => { if (held.current || hold.current) e.preventDefault(); },
+    // The press that opened the actions doesn't also open the film.
+    onClickCapture: (e: React.MouseEvent) => { if (held.current) { e.preventDefault(); e.stopPropagation(); held.current = false; } },
+  };
   const inspector = useDialInspector();
   const { movie, total, recommend, subgenre } = entry;
 
@@ -138,9 +166,19 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
 
   return (
     <li
-      className={`movie-card-item${recommend ? ` is-${recommend.toLowerCase()}` : ''}${selected ? ' is-selected' : ''}${index < RISING ? ' is-rising' : ''}`}
+      className={`movie-card-item${recommend ? ` is-${recommend.toLowerCase()}` : ''}${selected ? ' is-selected' : ''}${index < RISING ? ' is-rising' : ''}${actions ? ' is-held' : ''}`}
       style={index < RISING ? { '--i': index } as React.CSSProperties : undefined}
+      {...press}
     >
+      {actions > 0 && (
+        <CardActions
+          key={actions}
+          entry={entry}
+          own={!!user && !canSave}
+          siteOwner={profile?.role === 'owner'}
+          onDone={() => setActions(0)}
+        />
+      )}
       {selectMode ? (
         <button
           type="button"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Cassette from '@/components/forms/Cassette';
@@ -10,6 +10,7 @@ import RatingFormFields, {
   FormSubmitBar, validateRatingForm, type RatingForm, type RatingErrors,
 } from '@/components/forms/RatingFormFields';
 import { BLANK_FORM } from '@/components/forms/blankForm';
+import { DraftNote, clearFormDraft, readFormDraft, sameForm, writeFormDraft } from '@/components/forms/formDraft';
 import { VERDICT_SHORT } from '@/components/vault/verdict';
 import { computeTotal } from '@/lib/config';
 import type { OmdbSearchHit } from '@/lib/types';
@@ -31,6 +32,9 @@ export default function AddMovieForm() {
 
 interface VaultTitle { id: string; title: string; ref: string[]; total: number | null }
 
+const DRAFT = 'add';
+interface AddDraftExtra { matchedTitle: string; match: { poster: string | null; year: string | null } }
+
 function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string; initialRef: string }) {
   const router = useRouter();
   const [form, setForm] = useState<RatingForm>(() => ({ ...BLANK_FORM, title: initialTitle, omdbId: initialRef }));
@@ -44,6 +48,43 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
   const [errors,     setErrors]     = useState<RatingErrors>({});
   const [problem,    setProblem]    = useState<string | null>(null);
   const [vaultTitles, setVaultTitles] = useState<VaultTitle[]>([]);
+  const [restored,   setRestored]   = useState(false);
+  /** Set once you've changed something, so opening the page never overwrites an older draft. */
+  const touched = useRef(false);
+
+  // Coming back to an empty Log a film picks up the film you were part way through.
+  useEffect(() => {
+    if (initialTitle || initialRef) return;           // a link that names a film wins
+    const draft = readFormDraft<AddDraftExtra>(DRAFT);
+    if (!draft || sameForm(draft.form, BLANK_FORM)) return;
+    const id = requestAnimationFrame(() => {
+      setForm(draft.form);
+      if (draft.extra) { setMatchedTitle(draft.extra.matchedTitle); setMatch(draft.extra.match); }
+      setRestored(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [initialTitle, initialRef]);
+
+  // Keep the draft as you go (a moment after you stop typing).
+  useEffect(() => {
+    if (!touched.current || savedAt) return;
+    const t = setTimeout(() => {
+      if (sameForm(form, BLANK_FORM)) clearFormDraft(DRAFT);
+      else writeFormDraft<AddDraftExtra>(DRAFT, form, { matchedTitle, match });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [form, matchedTitle, match, savedAt]);
+
+  function discardDraft() {
+    clearFormDraft(DRAFT);
+    touched.current = false;
+    setForm({ ...BLANK_FORM });
+    setMatchedTitle('');
+    setMatch({ poster: null, year: null });
+    setErrors({});
+    setProblem(null);
+    setRestored(false);
+  }
 
   // Load the user's own titles once for the duplicate check
   useEffect(() => {
@@ -82,11 +123,13 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
   const total = computeTotal(form);
 
   function setField<K extends keyof RatingForm>(key: K, value: RatingForm[K]) {
+    touched.current = true;
     setForm(prev => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
   }
 
   function handleTitleChange(title: string) {
+    touched.current = true;
     setForm(prev => ({
       ...prev,
       title,
@@ -96,6 +139,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
   }
 
   function handleOmdbSelect(hit: OmdbSearchHit) {
+    touched.current = true;
     setMatchedTitle(hit.title);
     setMatch({ poster: hit.poster, year: hit.year || null });
     setForm(prev => ({ ...prev, title: hit.title, omdbId: hit.imdbID }));
@@ -136,6 +180,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
       const saved = await res.json().catch(() => null) as { entry?: { id?: string } } | null;
       const href = saved?.entry?.id ? `/vault/${saved.entry.id}` : '/vault';
       router.prefetch(href);
+      clearFormDraft(DRAFT);
       setSavedAt(href);
     } catch {
       setProblem('Could not reach the server. Check your connection and try again.');
@@ -148,6 +193,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
 
   return (
     <form onSubmit={handleSubmit} className="movie-form has-tape" noValidate>
+      {restored && <DraftNote onDiscard={discardDraft} />}
       <RatingFormFields
         form={form}
         errors={errors}

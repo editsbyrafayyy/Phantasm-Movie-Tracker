@@ -11,6 +11,7 @@ import EntryTags from '@/components/vault/detail/EntryTags';
 import CastRow from '@/components/vault/detail/CastRow';
 import BoxSet from '@/components/vault/detail/BoxSet';
 import TapeStack from '@/components/ui/TapeStack';
+import CompactTitleBar from '@/components/ui/CompactTitleBar';
 import DetailSidebar from '@/components/vault/detail/DetailSidebar';
 import Autopsy from '@/components/vault/detail/Autopsy';
 import { scoresOf } from '@/lib/dial';
@@ -38,11 +39,13 @@ interface MovieDetailV3Props {
   canStream:        boolean;
   /** The signed-in member's own rating of this film, when viewing someone else's entry. */
   viewerEntry?:     { id: string; total: number | null; scores?: (number | null)[] | null } | null;
+  /** On a friend's own film page: Rafayyy's rating of the same film, if he has one. */
+  ownerEntry?:      { id: string; total: number | null; scores: (number | null)[] | null } | null;
 }
 
 type ToastState = { message: string; type: ToastType; onUndo?: () => void } | null;
 
-export default function MovieDetailV3({ entry, related, vaultOf, isOwner, isSiteOwner = false, canStream, viewerEntry = null }: MovieDetailV3Props) {
+export default function MovieDetailV3({ entry, related, vaultOf, isOwner, isSiteOwner = false, canStream, viewerEntry = null, ownerEntry = null }: MovieDetailV3Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // A friend can see two vaults, so "back" has to name the one this film is in.
@@ -51,6 +54,9 @@ export default function MovieDetailV3({ entry, related, vaultOf, isOwner, isSite
   const { movie } = entry;
   const title = movie.title ?? 'Unknown';
   const scored = !!scoresOf(entry);
+  // The same film's other rating, once both are scored: yours on Rafayyy's page, his on your own.
+  const other = isOwner ? ownerEntry : viewerEntry;
+  const versus = other?.scores && (other.total ?? 0) > 0 ? { id: other.id, total: other.total, scores: other.scores } : null;
 
   const [confirming, setConfirming]   = useState(false);
   const [deleting, setDeleting]       = useState(false);
@@ -178,6 +184,13 @@ export default function MovieDetailV3({ entry, related, vaultOf, isOwner, isSite
 
   return (
     <div className="vdetail">
+      <CompactTitleBar
+        title={movie.title ?? 'Unknown'}
+        score={entry.total}
+        watch={canStream && (movie.omdb_id || movie.tmdb_id)
+          ? { href: `/stream/${movie.omdb_id || movie.tmdb_id}`, ids: [movie.tmdb_id, movie.omdb_id] }
+          : null}
+      />
       <div
         className={`vdetail-ambient${ambientColor ? ' is-lit' : ''}`}
         style={{ '--glow-color': boostColor(ambientColor) } as React.CSSProperties}
@@ -229,7 +242,7 @@ export default function MovieDetailV3({ entry, related, vaultOf, isOwner, isSite
         </div>
 
         {scored
-          ? <Autopsy entry={entry} mine={isOwner} compare={viewerEntry?.scores ?? null} viewerTotal={viewerEntry?.total ?? null} />
+          ? <Autopsy entry={entry} mine={isOwner} versus={versus} />
           : <DetailSidebar entry={entry} context={related.context} mine={isOwner} />}
 
         <div className="vdetail-rest">

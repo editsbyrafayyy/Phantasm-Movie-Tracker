@@ -7,6 +7,7 @@ import { gridPosterUrl } from '@/components/vault/posterSrc';
 import { Play, Trash2, ChevronLeft, ChevronRight, X, Check } from 'lucide-react';
 import { useAuth } from '@/components/layout/AuthProvider';
 import type { HistoryEntry } from '@/lib/watchProgress';
+import { useUndoable } from '@/components/ui/useUndoable';
 
 // The player (VideoPlayerClient) writes history to this browser's localStorage and
 // WatchProgressTracker mirrors it to /api/watch-progress per signed-in user. This row
@@ -43,7 +44,13 @@ function useHistory(userId: string | null, initial?: HistoryEntry[]) {
     setState(s => (s ? { ...s, items: next(s.items) } : s));
     request().catch(() => { /* best-effort — the next visit reloads from the server */ });
   };
-  return { items, change };
+  /** Put entries back (Undo), in their places, keeping whatever's there now. */
+  const restore = (back: HistoryEntry[]) => setState(s => {
+    if (!s) return s;
+    const have = new Set(s.items.map(e => e.id));
+    return { ...s, items: [...s.items, ...back.filter(e => !have.has(e.id))] };
+  });
+  return { items, change, restore };
 }
 
 /** Percent watched (0-100) when the player reported it, else null. */
@@ -125,7 +132,8 @@ export default function WatchHistoryRow({ initial }: { initial?: HistoryEntry[] 
   const { user, loading } = useAuth();
   const seeded = initial !== undefined;
   const userId = seeded ? null : (user?.id ?? null);
-  const { items: history, change } = useHistory(userId, initial);
+  const { items: history, change, restore } = useHistory(userId, initial);
+  const undoable = useUndoable();
   // Snapshot "now" once per mount (labels are day-granular).
   const [now] = useState(() => Date.now());
   const ratedIds = useRatedIds(userId);
@@ -156,11 +164,21 @@ export default function WatchHistoryRow({ initial }: { initial?: HistoryEntry[] 
     return () => { ro.disconnect(); el.removeEventListener('scroll', update); };
   }, [items.length]);
 
-  const clearHistory = () => change(() => [], () => fetch(API, { method: 'DELETE' }));
-  const removeItem = (id: string) => change(
-    list => list.filter(e => e.id !== id),
-    () => fetch(`${API}?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  );
+  // Off the row at once, with Undo; the server hears about it five seconds later.
+  const later = (request: () => Promise<unknown>) => () => { request().catch(() => { /* best-effort */ }); };
+  const clearHistory = () => {
+    const was = history ?? [];
+    change(() => [], () => Promise.resolve());
+    undoable.remove('Cleared Continue watching', later(() => fetch(API, { method: 'DELETE', keepalive: true })), () => restore(was));
+  };
+  const removeItem = (item: HistoryEntry) => {
+    change(list => list.filter(e => e.id !== item.id), () => Promise.resolve());
+    undoable.remove(
+      `Removed “${item.title}”`,
+      later(() => fetch(`${API}?id=${encodeURIComponent(item.id)}`, { method: 'DELETE', keepalive: true })),
+      () => restore([item]),
+    );
+  };
   const markWatched = (item: HistoryEntry) => change(
     list => list.map(e => (e.id === item.id ? { ...e, completed: true, progress: 100 } : e)),
     () => fetch(API, {
@@ -178,7 +196,7 @@ export default function WatchHistoryRow({ initial }: { initial?: HistoryEntry[] 
   };
 
   // Guests have no history worth resuming (the player is members-only).
-  if ((!seeded && (loading || !userId)) || items.length === 0) return null;
+  if ((!seeded && (loading || !userId)) || items.length === 0) return undoable.toastEl;
 
   return (
     <section className="watch-history-section" aria-labelledby="watch-history-heading">
@@ -271,7 +289,7 @@ export default function WatchHistoryRow({ initial }: { initial?: HistoryEntry[] 
                 <button
                   type="button"
                   className="watch-history-action"
-                  onClick={() => removeItem(item.id)}
+                  onClick={() => removeItem(item)}
                   aria-label={`Remove ${item.title} from continue watching`}
                   title="Remove"
                 >
@@ -282,6 +300,7 @@ export default function WatchHistoryRow({ initial }: { initial?: HistoryEntry[] 
           );
         })}
       </ul>
+      {undoable.toastEl}
     </section>
   );
 }

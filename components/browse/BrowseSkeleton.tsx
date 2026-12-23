@@ -22,7 +22,7 @@ export default function BrowseSkeleton() {
       <div className="browse-container browse-container--inset">
         <header className="page-header page-header-page">
           <div className="page-header-text">
-            <p className="page-header-title">Stream</p>
+            <p className="page-header-title">Stream <em className="page-header-accent">tonight</em></p>
             <p className="page-header-sub"><Sk>Popular horror and thriller titles, newest and most-watched first.</Sk></p>
           </div>
         </header>

@@ -97,6 +97,18 @@ export default async function VaultEntryPage({ params }: Props) {
     viewerEntry = data ? { id: data.id, total: data.total, scores: scoresOf(data) } : null;
   }
 
+  // A friend's own film: set Rafayyy's rating of it beside theirs, if he has one.
+  let ownerEntry: { id: string; total: number | null; scores: (number | null)[] | null } | null = null;
+  if (isEntryOwner && !isOwnerEntry && ownerId) {
+    const { data } = await supabase
+      .from('entries')
+      .select('id, total, atmosphere, story, characters, pacing, visuals, thrill, sound, impact')
+      .eq('movie_id', entry.movie_id)
+      .eq('user_id', ownerId)
+      .maybeSingle();
+    ownerEntry = data ? { id: data.id, total: data.total, scores: scoresOf(data) } : null;
+  }
+
   return (
     <MovieDetailV3
       entry={entry}
@@ -106,6 +118,7 @@ export default async function VaultEntryPage({ params }: Props) {
       isSiteOwner={isSiteOwner}
       canStream={!!user}
       viewerEntry={viewerEntry}
+      ownerEntry={ownerEntry}
     />
   );
 }

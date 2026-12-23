@@ -11,6 +11,10 @@ interface DialFullProps {
   label?:   string;
   /** A second set of scores drawn as an outline over this one (e.g. the viewer's own rating). */
   compare?: (number | null)[] | null;
+  /** Whose the outline is: a name, or the viewer's own when left out. */
+  compareName?: string | null;
+  /** Parts where the two ratings are furthest apart: their outline and label are marked. */
+  split?:   number[];
   /** When the sweep plays: when scrolled into view, as soon as it mounts, or never (drawn complete). */
   play?:    'view' | 'mount' | 'none';
   /** Hover/tap a segment to pull it out and read it in the centre. */
@@ -35,7 +39,7 @@ const fmt = (n: number | null) => (n === null ? '–' : String(+n.toFixed(2)));
  * total counts up. Works with a mouse (hover) and on touch (tap a segment; tap elsewhere to reset).
  */
 export default function DialFull({
-  scores, bonus, total, label = 'Score', compare = null, play = 'view', interactive = true, apart = false, className,
+  scores, bonus, total, label = 'Score', compare = null, compareName = null, split = [], play = 'view', interactive = true, apart = false, className,
 }: DialFullProps) {
   const OUT = apart ? 13 : 5;        // sockets sit exploded this far out from the centre
   const LEAD = apart ? 74 : 61;      // where the leader to each label ends
@@ -85,7 +89,7 @@ export default function DialFull({
   const compareVal = s && compare ? compare[sel!] ?? null : null;
 
   const aria = `${label} ${total} out of 10. ${dialLabel(scores, bonus)}.`
-    + (compare ? ` Outline: your rating, ${dialLabel(compare, false)}.` : '');
+    + (compare ? ` Outline: ${compareName ? `${compareName}’s` : 'your'} rating, ${dialLabel(compare, false)}.` : '');
 
   return (
     <svg
@@ -119,7 +123,7 @@ export default function DialFull({
         return (
           <g
             key={m.key}
-            className={`dialx-seg${m.accent ? ' is-accent' : ''}${sel === i ? ' is-on' : ''}`}
+            className={`dialx-seg${m.accent ? ' is-accent' : ''}${sel === i ? ' is-on' : ''}${split.includes(i) ? ' is-split' : ''}`}
             style={{ '--ox': m.ox, '--oy': m.oy, '--pull': `${PULL}px` } as CSSProperties}
             onPointerEnter={interactive ? e => { if (e.pointerType === 'mouse') setSel(i); } : undefined}
             onClick={interactive ? () => { if (pointerType.current !== 'mouse') setSel(v => (v === i ? null : i)); } : undefined}
@@ -146,6 +150,7 @@ export default function DialFull({
               <text x={f3(tx)} y={f3(ty)} textAnchor={side} className="dialx-name">{m.label.toUpperCase()}</text>
               <text x={f3(tx)} y={f3(ty + 10)} textAnchor={side} className="dialx-val">
                 {fmt(m.value)}<tspan className="dialx-max">/{m.max}</tspan>
+                {split.includes(i) && <tspan className="dialx-vs"> vs {fmt(cmp ?? null)}</tspan>}
               </text>
             </g>
             {interactive && (
@@ -172,7 +177,7 @@ export default function DialFull({
             <text x="60" y="51.5" textAnchor="middle" className={`dialx-c1${s.accent ? ' is-accent' : ''}`}>{s.label.toUpperCase()}</text>
             <text x="60" y="67" textAnchor="middle" className="dialx-c2">{fmt(s.value)}</text>
             <text x="60" y="74.5" textAnchor="middle" className="dialx-c3">
-              {compare ? `YOURS ${fmt(compareVal)} · OF ${s.max}` : `OUT OF ${s.max}`}
+              {compare ? `${(compareName ?? 'Yours').toUpperCase()} ${fmt(compareVal)} · OF ${s.max}` : `OUT OF ${s.max}`}
             </text>
           </>
         ) : (

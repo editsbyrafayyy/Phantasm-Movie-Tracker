@@ -3,7 +3,7 @@
 import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Copy, LayoutGrid, ListChecks, Rows3 } from 'lucide-react';
+import { Copy, LayoutGrid, ListChecks, Plus, Rows3, Search } from 'lucide-react';
 import MovieCard from './MovieCard';
 import VaultShelf from './VaultShelf';
 import StripLight from './StripLight';
@@ -14,7 +14,7 @@ import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState
 import SubgenreDistributionBar from './SubgenreDistributionBar';
 import Toast from '@/components/ui/Toast';
 import { DialInspectorProvider } from '@/components/dial/DialInspector';
-import { returnPlace, savePlace, vaultHref } from '@/lib/vaultReturn';
+import { returnPlace, savePlace, saveSequence, vaultHref } from '@/lib/vaultReturn';
 import { inFlight, land } from '@/lib/flight';
 import { setHint } from '@/lib/visitorHints';
 import { freshCutoff, noteLook } from '@/lib/lastLooked';
@@ -108,6 +108,7 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'loading' } | null>(null);
 
   const deferredFilters = useDeferredValue(filters);
+  const searched = deferredFilters.search.trim();
   const filtered = useMemo(() => applyVaultFilters(entries, deferredFilters), [entries, deferredFilters]);
 
   // Someone else's look at the owner's vault: what's been added since they last came by.
@@ -268,8 +269,28 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
         ) : (
           <div className="empty-state">
             <p className="empty-state-title">Nothing lurking here</p>
-            <p className="empty-state-body">Nothing fits that. Try loosening the filters a bit.</p>
-            <button type="button" className="btn-secondary" onClick={clearAll}>Clear filters</button>
+            {searched ? (
+              <>
+                <p className="empty-state-body">No film in {visitor ? 'this' : 'your'} vault matches “{searched}”.</p>
+                {/* Not logged yet, or not in this vault: straight to logging it, or finding it to watch. */}
+                <div className="empty-state-actions">
+                  {!visitor && (
+                    <Link href={`/add?title=${encodeURIComponent(searched)}`} className="btn-primary">
+                      <Plus size={16} aria-hidden="true" />Log<span className="empty-state-q">“{searched}”</span>
+                    </Link>
+                  )}
+                  <Link href={`/stream?q=${encodeURIComponent(searched)}`} className="btn-secondary">
+                    <Search size={16} aria-hidden="true" />Find it on Stream
+                  </Link>
+                  <button type="button" className="btn-ghost" onClick={clearAll}>Clear filters</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="empty-state-body">Nothing fits that. Try loosening the filters a bit.</p>
+                <button type="button" className="btn-secondary" onClick={clearAll}>Clear filters</button>
+              </>
+            )}
           </div>
         )
       ) : (
@@ -280,6 +301,7 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
               if (!(e.target as Element).closest('a[href^="/vault/"]')) return;
               if (query !== written) writeUrl(query);
               savePlace({ query, limit, y: window.scrollY });
+              saveSequence({ query, films: filtered.map(f => ({ id: f.id, title: f.movie?.title ?? '' })) });
             }}
           >
             {groups.map((g, gi) => (

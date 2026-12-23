@@ -63,6 +63,51 @@ export default function Modal({ onClose, title, labelledBy, size = 'md', classNa
     };
   }, []);
 
+  // On a phone the panel is a sheet: drag it down by its top strip to close it.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const phone = window.matchMedia('(max-width: 640px)');
+    let from = 0, dy = 0, t0 = 0, dragging = false;
+    const start = (e: TouchEvent) => {
+      if (!phone.matches || e.touches.length !== 1 || panel.scrollTop > 0) return;
+      const y = e.touches[0].clientY;
+      if (y - panel.getBoundingClientRect().top > 56) return;
+      if ((e.target as Element).closest('input, textarea, select, [role="slider"]')) return;
+      dragging = true; from = y; dy = 0; t0 = e.timeStamp;
+      panel.style.animation = 'none';
+      panel.style.transition = 'none';
+    };
+    const move = (e: TouchEvent) => {
+      if (!dragging) return;
+      dy = Math.max(0, e.touches[0].clientY - from);
+      if (dy > 0 && e.cancelable) e.preventDefault();
+      panel.style.transform = dy ? `translateY(${dy}px)` : '';
+    };
+    const end = (e: TouchEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      const flick = dy > 40 && dy / Math.max(1, e.timeStamp - t0) > 0.6;
+      panel.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+      if (dy > 110 || flick) {
+        panel.style.transform = 'translateY(100%)';
+        setTimeout(() => onCloseRef.current(), 180);
+      } else {
+        panel.style.transform = '';
+      }
+    };
+    panel.addEventListener('touchstart', start, { passive: true });
+    panel.addEventListener('touchmove', move, { passive: false });
+    panel.addEventListener('touchend', end);
+    panel.addEventListener('touchcancel', end);
+    return () => {
+      panel.removeEventListener('touchstart', start);
+      panel.removeEventListener('touchmove', move);
+      panel.removeEventListener('touchend', end);
+      panel.removeEventListener('touchcancel', end);
+    };
+  }, []);
+
   if (typeof document === 'undefined') return null;
 
   return createPortal(

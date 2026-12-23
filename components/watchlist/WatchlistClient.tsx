@@ -8,8 +8,8 @@ import Link from 'next/link';
 import { Check, Film, Flame, GripVertical, Pencil, Play, Search, Trash2 } from 'lucide-react';
 import { Gravestone } from '@/components/ui/HorrorIcons';
 import PageHeader from '@/components/ui/PageHeader';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Toast from '@/components/ui/Toast';
+import { useUndoable } from '@/components/ui/useUndoable';
 import { invalidateWatchlistCache } from '@/components/watchlist/WatchlistButton';
 import Candle from '@/components/watchlist/Candle';
 
@@ -83,8 +83,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   const gridRef = useRef<HTMLUListElement>(null);
   // Edit list: drag to reorder, select to remove several at once.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const undoable = useUndoable();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const drag = useRef<{ id: string; pointer: number } | null>(null);
@@ -203,24 +202,36 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
     });
   }
 
-  async function removeSelected() {
-    const doomed = listItems.filter(i => selected.has(i.id));
-    setRemoving(true);
-    const results = await Promise.allSettled(doomed.map(async i => {
-      const res = await fetch(`/api/watchlist?tmdb_id=${i.tmdb_id}&media_type=${encodeURIComponent(i.media_type)}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(String(res.status));
-      return i.id;
-    }));
-    const gone = new Set(results.flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])));
-    if (gone.size) invalidateWatchlistCache();
-    setListItems(prev => prev.filter(i => !gone.has(i.id)));
-    setSelected(prev => new Set([...prev].filter(id => !gone.has(id))));
-    setRemoving(false);
-    setConfirmRemove(false);
-    const failed = doomed.length - gone.size;
-    setToast(failed
-      ? { message: `Couldn’t remove ${failed} title${failed === 1 ? '' : 's'}. Try again.`, type: 'error' }
-      : { message: `Removed ${gone.size} title${gone.size === 1 ? '' : 's'}`, type: 'success' });
+  /** Off the list at once, with Undo; the server hears about it five seconds later. */
+  function removeSelected() {
+    const before = listItems;
+    const doomed = before.filter(i => selected.has(i.id));
+    if (!doomed.length) return;
+    const ids = new Set(doomed.map(i => i.id));
+    setListItems(prev => prev.filter(i => !ids.has(i.id)));
+    setSelected(new Set());
+    // Back in their old places, keeping anything that changed meanwhile.
+    const putBack = (back: Set<string>) => setListItems(prev => {
+      const now = new Map(prev.map(i => [i.id, i]));
+      const restored = before.filter(i => now.has(i.id) || back.has(i.id)).map(i => now.get(i.id) ?? i);
+      return [...restored, ...prev.filter(i => !restored.some(r => r.id === i.id))];
+    });
+    undoable.remove(
+      doomed.length === 1 ? `Removed “${doomed[0].title}”` : `Removed ${doomed.length} titles`,
+      async () => {
+        const results = await Promise.allSettled(doomed.map(async i => {
+          const res = await fetch(`/api/watchlist?tmdb_id=${i.tmdb_id}&media_type=${encodeURIComponent(i.media_type)}`, { method: 'DELETE', keepalive: true });
+          if (!res.ok) throw new Error(String(res.status));
+          return i.id;
+        }));
+        invalidateWatchlistCache();
+        const failed = new Set(doomed.filter((_, n) => results[n].status === 'rejected').map(i => i.id));
+        if (!failed.size) return;
+        putBack(failed);
+        setToast({ message: `Couldn’t remove ${failed.size} title${failed.size === 1 ? '' : 's'}. Try again.`, type: 'error' });
+      },
+      () => putBack(ids),
+    );
   }
 
   const filtered = useMemo(() => {
@@ -463,24 +474,13 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
           >
             {selected.size === filtered.length ? 'Select none' : 'Select all'}
           </button>
-          <button type="button" className="btn-danger" disabled={selected.size === 0 || removing} onClick={() => setConfirmRemove(true)}>
+          <button type="button" className="btn-danger" disabled={selected.size === 0} onClick={removeSelected}>
             <Trash2 size={16} aria-hidden="true" />Remove
           </button>
         </div>
       )}
 
-      {confirmRemove && (
-        <ConfirmDialog
-          title={`Remove ${selected.size} title${selected.size === 1 ? '' : 's'}?`}
-          body={selected.size === 1
-            ? `“${listItems.find(i => selected.has(i.id))?.title}” will be removed from Watch later.`
-            : 'They will be removed from Watch later.'}
-          confirmLabel="Remove"
-          busy={removing}
-          onConfirm={removeSelected}
-          onCancel={() => setConfirmRemove(false)}
-        />
-      )}
+      {undoable.toastEl}
       {toast && <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />}
 
       {chosen && (

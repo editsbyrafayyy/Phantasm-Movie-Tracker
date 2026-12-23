@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 /** Columns the grid, cards and filters actually read. */
 const GRID_SELECT =
-  'id, subgenre, secondary_tag, recommend, total, created_at, ' +
+  'id, subgenre, secondary_tag, recommend, total, created_at, must_watch, ' +
   'atmosphere, story, characters, pacing, visuals, thrill, sound, impact, bonus, ' +
   'movie:movies (title, year, runtime_min, poster_url, backdrop_url, director, tmdb_id, cast_list)';
 
@@ -36,6 +36,7 @@ interface GridRow {
   atmosphere?: number | null; story?: number | null; characters?: number | null; pacing?: number | null;
   visuals?: number | null; thrill?: number | null; sound?: number | null; impact?: number | null;
   bonus?: number | null;
+  must_watch?: boolean | null;
   created_at: string;
   movie: (Omit<VaultGridEntry['movie'], 'cast_names'> & { cast_list?: unknown[] | null }) | null;
 }
@@ -52,6 +53,7 @@ function toGridEntry(row: GridRow): VaultGridEntry {
     total: row.total,
     scores: scoresOf(row),
     bonus: row.bonus === 1,
+    ...(row.must_watch ? { must_watch: true } : {}),
     created_at: row.created_at,
     movie: {
       title: m?.title ?? 'Unknown',
@@ -137,8 +139,8 @@ async function VaultContent({ of }: { of?: string }) {
     <>
       <div className="vault-content vault-head">
         <PageHeader
-          title={isFriend ? (showOwner ? `${OWNER}’s` : 'Your') : 'The Vault'}
-          accent={isFriend ? 'vault' : undefined}
+          title={isFriend ? (showOwner ? `${OWNER}’s` : 'Your') : 'The'}
+          accent="vault"
           actions={switcher}
           eyebrow={`${entries.length} film${entries.length === 1 ? '' : 's'} logged`}
         />

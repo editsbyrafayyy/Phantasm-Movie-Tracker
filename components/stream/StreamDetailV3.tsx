@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Gauge, Plus, Share2, Star } from 'lucide-react';
 import ResumeLink from '@/components/ui/ResumeLink';
+import CompactTitleBar from '@/components/ui/CompactTitleBar';
 import { useShare } from '@/components/ui/useShare';
 import { backdropZoom, fadeUp } from '@/lib/motion';
 import { extractDominantColor } from '@/lib/posterColor';
@@ -14,7 +15,7 @@ import type { TmdbMovieDetail } from '@/lib/tmdb';
 import CastRow from '@/components/vault/detail/CastRow';
 import { cameFrom } from '@/lib/flight';
 import HeroPoster from '@/components/vault/detail/HeroPoster';
-import { gridPosterUrl } from '@/components/vault/posterSrc';
+import { fullPosterUrl, gridPosterUrl } from '@/components/vault/posterSrc';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
@@ -175,6 +176,12 @@ export default function StreamDetailV3({
 
   return (
     <div className="vdetail stream-detail">
+      <CompactTitleBar
+        title={title}
+        score={vaultEntry?.total}
+        watch={upcomingRelease ? null : { href: playHref, ids: [movie.id, imdbId] }}
+        watchLabel="Play"
+      />
       <div
         className={`vdetail-ambient${ambientColor ? ' is-lit' : ''}`}
         style={{ '--glow-color': boostColor(ambientColor) } as React.CSSProperties}
@@ -216,7 +223,7 @@ export default function StreamDetailV3({
           </Link>
 
           <div className="vdetail-hero-row">
-          <HeroPoster id={`tmdb/${movie.id}`} src={gridPosterUrl(posterUrl)} />
+          <HeroPoster id={`tmdb/${movie.id}`} src={gridPosterUrl(posterUrl)} full={fullPosterUrl(posterUrl)} title={title} />
           <motion.div className="vdetail-hero-body" variants={fadeUp} initial="initial" animate="animate">
             <h1 className="vdetail-title">{title}</h1>
 

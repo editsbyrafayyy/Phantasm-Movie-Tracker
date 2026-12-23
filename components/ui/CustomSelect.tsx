@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import ActionSheet from './ActionSheet';
+import { usePhone } from './usePhone';
 
 interface Option {
   value: string;
@@ -30,6 +32,8 @@ export default function CustomSelect({
   align = 'left',
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  // Phones get the choices as a bottom sheet (big rows, drag down to close).
+  const phone = usePhone();
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -54,22 +58,22 @@ export default function CustomSelect({
     close(true);
   }
 
-  // Close when clicking outside.
+  // Close when clicking outside (the phone sheet is outside, and closes itself).
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || phone) return;
     function onDown(e: MouseEvent) {
       if (!containerRef.current?.contains(e.target as Node)) setIsOpen(false);
     }
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [isOpen]);
+  }, [isOpen, phone]);
 
   // Keep the active option in view.
   useEffect(() => {
-    if (!isOpen || activeIndex < 0) return;
+    if (!isOpen || phone || activeIndex < 0) return;
     const el = listRef.current?.children[activeIndex] as HTMLElement | undefined;
     el?.scrollIntoView({ block: 'nearest' });
-  }, [isOpen, activeIndex]);
+  }, [isOpen, phone, activeIndex]);
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (!isOpen) {
@@ -132,7 +136,21 @@ export default function CustomSelect({
         <ChevronDown size={16} className={`custom-select-chevron${isOpen ? ' open' : ''}`} aria-hidden="true" />
       </button>
 
-      {isOpen && (
+      {isOpen && phone && (
+        <ActionSheet
+          role="listbox"
+          title={ariaLabel ?? 'Choose'}
+          actions={options.map(o => ({
+            label:    o.label,
+            active:   o.value === value,
+            icon:     <Check size={18} aria-hidden="true" style={{ opacity: o.value === value ? 1 : 0 }} />,
+            onSelect: () => onChange(o.value),
+          }))}
+          onClose={() => close(true)}
+        />
+      )}
+
+      {isOpen && !phone && (
         <ul
           ref={listRef}
           id={listId}

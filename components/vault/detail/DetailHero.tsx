@@ -13,7 +13,8 @@ import type { Entry } from '@/lib/types';
 import VerdictMark from '../VerdictMark';
 import Doors, { openDoors } from './Doors';
 import HeroPoster from './HeroPoster';
-import { gridPosterUrl } from '../posterSrc';
+import FilmPager from './FilmPager';
+import { fullPosterUrl, gridPosterUrl } from '../posterSrc';
 import { cameFrom } from '@/lib/flight';
 import { formatRuntime } from '../format';
 
@@ -90,13 +91,16 @@ export default function DetailHero({ entry, backHref, backLabel, byDirector, vau
       <div className="vdetail-hero-shade" aria-hidden="true" />
 
       <div className="vdetail-hero-inner">
-        <Link href={backHref} className="vdetail-back" onClick={goBack}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          {backLabel}
-        </Link>
+        <div className="vdetail-topline">
+          <Link href={backHref} className="vdetail-back" onClick={goBack}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {backLabel}
+          </Link>
+          {backHref.startsWith('/vault') && <FilmPager id={entry.id} />}
+        </div>
 
         <div className="vdetail-hero-row">
-        <HeroPoster id={entry.id} src={gridPosterUrl(movie.poster_url ?? null)} />
+        <HeroPoster id={entry.id} src={gridPosterUrl(movie.poster_url ?? null)} full={fullPosterUrl(movie.poster_url ?? null)} title={title} />
         <div className="vdetail-hero-body is-arriving">
           <h1 className="vdetail-title">{title}</h1>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Sparkles, X } from 'lucide-react';
@@ -25,7 +25,6 @@ interface QuickRateProps {
 interface Saved { film: RateFilm; scores: Scores; bonus: boolean; verdict: string | null; total: number }
 
 const ALL = 'all';
-const PLOT_CLAMP = 110;
 
 /**
  * Score the films you logged without one, one at a time: the film, a short synopsis to jog your
@@ -43,6 +42,9 @@ export default function QuickRate({ films, usual, scored, total, failed }: Quick
   const [verdict, setVerdict] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [plotOpen, setPlotOpen] = useState(false);
+  /** The synopsis runs past its lines (measured, so "More" only shows when something's hidden). */
+  const [plotCut, setPlotCut] = useState(false);
+  const plotRef = useRef<HTMLButtonElement>(null);
   const [turn, setTurn] = useState({ n: 0, dir: 'next' as 'next' | 'back' });
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +151,16 @@ export default function QuickRate({ films, usual, scored, total, failed }: Quick
   const nowScored = scored + done.length;
   const chips = [ALL, ...VERDICTS.filter(v => counts[v])];
   const meta = film ? [film.year, film.director, formatRuntime(film.runtime)].filter(Boolean).join(' · ') : '';
-  const longPlot = !!film?.plot && film.plot.length > PLOT_CLAMP;
+
+  useEffect(() => {
+    const el = plotRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (el.classList.contains('is-clamped')) setPlotCut(el.scrollHeight > el.clientHeight + 2);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [film?.id]);
 
   return (
     <div className="quick-rate">
@@ -239,20 +250,20 @@ export default function QuickRate({ films, usual, scored, total, failed }: Quick
             </div>
           )}
 
-          {film.plot && (longPlot ? (
-            // The whole synopsis is the toggle: two lines to jog your memory, the rest on a tap.
+          {film.plot && (
+            // The whole synopsis is the toggle: a few lines to jog your memory, the rest on a tap.
             <button
+              ref={plotRef}
               type="button"
-              className={`qr-plot qr-plot-toggle${plotOpen ? '' : ' is-clamped'}`}
-              aria-expanded={plotOpen}
+              className={`qr-plot qr-plot-toggle${plotOpen ? '' : ' is-clamped'}${plotCut || plotOpen ? '' : ' is-whole'}`}
+              aria-expanded={plotCut || plotOpen ? plotOpen : undefined}
+              disabled={!plotCut && !plotOpen}
               onClick={() => setPlotOpen(o => !o)}
             >
               {film.plot}
               <span className="qr-plot-more" aria-hidden="true">{plotOpen ? 'Less' : 'More'}</span>
             </button>
-          ) : (
-            <p className="qr-plot">{film.plot}</p>
-          ))}
+          )}
 
           <div className="qr-scores">
             <div className="qr-scores-head">

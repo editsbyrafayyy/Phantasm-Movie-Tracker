@@ -8,6 +8,7 @@ import StreamRail     from '@/components/layout/StreamRail';
 import StarField        from '@/components/StarField';
 import GlobalShortcuts  from '@/components/layout/GlobalShortcuts';
 import AppUpdates       from '@/components/layout/AppUpdates';
+import InstallTip       from '@/components/layout/InstallTip';
 import PullToRefresh    from '@/components/layout/PullToRefresh';
 import RowPlaces        from '@/components/layout/RowPlaces';
 import MobileBottomNav  from '@/components/layout/MobileBottomNav';
@@ -94,6 +95,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PullToRefresh />
           <RowPlaces />
           <AppUpdates />
+          <InstallTip />
         </AuthProvider>
       </body>
     </html>

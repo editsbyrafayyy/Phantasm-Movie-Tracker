@@ -75,6 +75,7 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
       <div className="browse-container browse-container--inset">
         <PageHeader
           title="Stream"
+          accent="tonight"
           eyebrow={feed.genre ?? undefined}
           subtitle={subtitle}
         />

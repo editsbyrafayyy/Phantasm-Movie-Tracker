@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { MoreHorizontal } from 'lucide-react';
+import ActionSheet from './ActionSheet';
+import { usePhone } from './usePhone';
 
 export interface MoreMenuItem {
   label:    string;
@@ -12,18 +14,21 @@ export interface MoreMenuItem {
 }
 
 /** An icon button that opens a short menu of less-used actions. Keyboard: arrows, Home/End, Escape. */
-export default function MoreMenu({ items, label = 'More actions', className = '' }: {
+export default function MoreMenu({ items, label = 'More actions', title, className = '' }: {
   items:      MoreMenuItem[];
   label?:     string;
+  /** Heading of the phone sheet (the menu's label when not given). */
+  title?:     string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const phone = usePhone();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const list = () => [...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
     list()[0]?.focus();
     const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
@@ -40,7 +45,7 @@ export default function MoreMenu({ items, label = 'More actions', className = ''
     document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', keys);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', keys); };
-  }, [open]);
+  }, [open, phone]);
 
   return (
     <div ref={wrap} className={`more-menu ${className}`}>
@@ -56,7 +61,14 @@ export default function MoreMenu({ items, label = 'More actions', className = ''
       >
         <MoreHorizontal size={16} aria-hidden="true" />
       </button>
-      {open && (
+      {open && phone && (
+        <ActionSheet
+          title={title ?? label}
+          actions={items.map(item => ({ label: item.label, icon: item.icon, onSelect: item.onSelect, danger: item.danger, disabled: item.disabled }))}
+          onClose={() => { setOpen(false); button.current?.focus(); }}
+        />
+      )}
+      {open && !phone && (
         <div id={id} role="menu" aria-label={label} className="pop-menu more-menu-list">
           {items.map(item => (
             <button

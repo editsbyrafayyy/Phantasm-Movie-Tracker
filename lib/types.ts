@@ -56,6 +56,8 @@ export interface VaultGridEntry {
   /** The eight category scores in dial order, or null when the entry isn't scored. */
   scores:        (number | null)[] | null;
   bonus:         boolean;
+  /** Only present (true) on films marked must watch. */
+  must_watch?:   boolean;
   created_at:    string;
   movie: {
     title:        string;

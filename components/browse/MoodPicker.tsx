@@ -6,6 +6,8 @@ import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { SlidersHorizontal, ChevronDown, X } from 'lucide-react';
+import Modal from '@/components/ui/Modal';
+import { usePhone } from '@/components/ui/usePhone';
 import type { TmdbDiscoverMovie } from '@/lib/tmdb';
 
 interface Mood {
@@ -116,6 +118,111 @@ export default function MoodPanel({ id, open, onClose }: MoodPanelProps) {
   const selected = MOODS.find(m => m.id === selectedId) ?? null;
   const results  = selected && data ? data[selected.id] ?? [] : [];
   const headingId = `${id}-heading`;
+  // Phones: the same panel, as a bottom sheet over the page (drag down to close).
+  const phone = usePhone();
+
+  const panel = (
+    <div className="mood-panel-inner">
+      <div className="mood-panel-head">
+        <h2 id={headingId} className="mood-heading">How do you want to feel tonight?</h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close mood picker">
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="mood-chip-grid" role="group" aria-label="Moods">
+        {MOODS.map(mood => (
+          <button
+            key={mood.id}
+            type="button"
+            className="mood-chip"
+            aria-pressed={selectedId === mood.id}
+            onClick={() => pickMood(mood.id)}
+          >
+            <span className="mood-chip-label">{mood.label}</span>
+            <span className="mood-chip-desc">{mood.description}</span>
+          </button>
+        ))}
+      </div>
+
+      <div aria-live="polite" aria-busy={status === 'loading'}>
+        {status === 'loading' && (
+          <div className="mood-results-loading">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="skeleton mood-skeleton" style={{ animationDelay: `${i * 60}ms` }} />
+            ))}
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="mood-empty">
+            <p>Couldn’t load mood picks.</p>
+            <button type="button" className="btn-secondary" onClick={() => selectedId && pickMood(selectedId)}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {status === 'idle' && selected && data && results.length > 0 && (
+          <div>
+            <div className="mood-results-header">
+              <span className="mood-results-label">
+                {selected.label} — {results.length} picks
+              </span>
+              <button type="button" className="btn-ghost mood-reset-btn" onClick={() => setSelectedId(null)}>
+                Clear
+              </button>
+            </div>
+            <div className="mood-results-grid">
+              {results.map(film => {
+                const name = film.title ?? film.name ?? '';
+                return (
+                  <IntentLink
+                    key={film.id}
+                    href={`/stream/tmdb/${film.id}?type=movie&from=${encodeURIComponent(pathname)}`}
+                    className="mood-result-card"
+                  >
+                    <div className="mood-result-poster">
+                      {film.poster_path ? (
+                        <Image
+                          src={film.poster_path.startsWith('http') ? film.poster_path : `https://image.tmdb.org/t/p/w342${film.poster_path}`}
+                          alt={name}
+                          fill
+                          sizes="(max-width: 640px) 40vw, 120px"
+                          className="browse-card-img"
+                        />
+                      ) : (
+                        <div className="mood-result-fallback" aria-hidden="true">{name.charAt(0).toUpperCase()}</div>
+                      )}
+                      {film.vote_average > 0 && (
+                        <span className="mood-result-rating">{film.vote_average.toFixed(1)}</span>
+                      )}
+                    </div>
+                    <p className="mood-result-title">{name}</p>
+                    <p className="mood-result-year">
+                      {(film.release_date ?? film.first_air_date ?? '').slice(0, 4)}
+                    </p>
+                  </IntentLink>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {status === 'idle' && selected && data && results.length === 0 && (
+          <p className="mood-empty">No picks for this mood right now. Try another.</p>
+        )}
+      </div>
+    </div>
+  );
+
+  if (phone) {
+    return open ? (
+      <Modal onClose={onClose} size="lg" className="mood-sheet" hideClose labelledBy={headingId}>
+        {panel}
+      </Modal>
+    ) : null;
+  }
 
   return (
     <AnimatePresence initial={false}>
@@ -130,98 +237,7 @@ export default function MoodPanel({ id, open, onClose }: MoodPanelProps) {
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className="mood-panel-inner">
-            <div className="mood-panel-head">
-              <h2 id={headingId} className="mood-heading">How do you want to feel tonight?</h2>
-              <button type="button" className="icon-btn" onClick={onClose} aria-label="Close mood picker">
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="mood-chip-grid" role="group" aria-label="Moods">
-              {MOODS.map(mood => (
-                <button
-                  key={mood.id}
-                  type="button"
-                  className="mood-chip"
-                  aria-pressed={selectedId === mood.id}
-                  onClick={() => pickMood(mood.id)}
-                >
-                  <span className="mood-chip-label">{mood.label}</span>
-                  <span className="mood-chip-desc">{mood.description}</span>
-                </button>
-              ))}
-            </div>
-
-            <div aria-live="polite" aria-busy={status === 'loading'}>
-              {status === 'loading' && (
-                <div className="mood-results-loading">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="skeleton mood-skeleton" style={{ animationDelay: `${i * 60}ms` }} />
-                  ))}
-                </div>
-              )}
-
-              {status === 'error' && (
-                <div className="mood-empty">
-                  <p>Couldn’t load mood picks.</p>
-                  <button type="button" className="btn-secondary" onClick={() => selectedId && pickMood(selectedId)}>
-                    Try again
-                  </button>
-                </div>
-              )}
-
-              {status === 'idle' && selected && data && results.length > 0 && (
-                <div>
-                  <div className="mood-results-header">
-                    <span className="mood-results-label">
-                      {selected.label} — {results.length} picks
-                    </span>
-                    <button type="button" className="btn-ghost mood-reset-btn" onClick={() => setSelectedId(null)}>
-                      Clear
-                    </button>
-                  </div>
-                  <div className="mood-results-grid">
-                    {results.map(film => {
-                      const name = film.title ?? film.name ?? '';
-                      return (
-                        <IntentLink
-                          key={film.id}
-                          href={`/stream/tmdb/${film.id}?type=movie&from=${encodeURIComponent(pathname)}`}
-                          className="mood-result-card"
-                        >
-                          <div className="mood-result-poster">
-                            {film.poster_path ? (
-                              <Image
-                                src={film.poster_path.startsWith('http') ? film.poster_path : `https://image.tmdb.org/t/p/w342${film.poster_path}`}
-                                alt={name}
-                                fill
-                                sizes="(max-width: 640px) 40vw, 120px"
-                                className="browse-card-img"
-                              />
-                            ) : (
-                              <div className="mood-result-fallback" aria-hidden="true">{name.charAt(0).toUpperCase()}</div>
-                            )}
-                            {film.vote_average > 0 && (
-                              <span className="mood-result-rating">{film.vote_average.toFixed(1)}</span>
-                            )}
-                          </div>
-                          <p className="mood-result-title">{name}</p>
-                          <p className="mood-result-year">
-                            {(film.release_date ?? film.first_air_date ?? '').slice(0, 4)}
-                          </p>
-                        </IntentLink>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {status === 'idle' && selected && data && results.length === 0 && (
-                <p className="mood-empty">No picks for this mood right now. Try another.</p>
-              )}
-            </div>
-          </div>
+          {panel}
         </motion.section>
       )}
     </AnimatePresence>
