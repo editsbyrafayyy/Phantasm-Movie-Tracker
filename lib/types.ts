@@ -69,6 +69,8 @@ export interface VaultGridEntry {
     tmdb_id:      number | null;
     /** Cast names only — used by the vault search. */
     cast_names:   string[];
+    /** The plot's first sentence, cut short: the desktop hover preview. Absent when there's no plot. */
+    plot_line?:   string;
   };
 }
 
@@ -158,10 +160,12 @@ export interface ApiResult<T = void> {
 
 // ── OMDB autocomplete result (returned by /api/omdb-search) ──────────────────
 export interface OmdbSearchHit {
+  /** An IMDb id (tt…), or tmdb:/tmdbtv: and a TMDB id when IMDb's isn't known yet. */
   imdbID: string;
   title:  string;
   year:   string;
   poster: string | null;
+  kind?:  'movie' | 'tv';
 }
 
 // ── Streaming embed info (returned by /api/stream/[imdbId]) ──────────────────

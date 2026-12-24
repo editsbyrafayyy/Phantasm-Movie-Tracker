@@ -7,6 +7,7 @@ import Modal from '@/components/ui/Modal';
 import { SUBGENRES, SUBGENRE_HEX } from '@/lib/config';
 import type { VaultGridEntry } from '@/lib/types';
 import { VERDICTS, VERDICT_LABEL, verdictColor } from './verdict';
+import { prepare, score, tier } from '@/lib/search';
 
 // ── Filter model ──────────────────────────────────────────────────────────────
 
@@ -106,16 +107,18 @@ const byNewest = (a: VaultGridEntry, b: VaultGridEntry) => (a.created_at < b.cre
 
 /** Pure filter + sort. `search` should already be deferred by the caller. */
 export function applyVaultFilters(entries: VaultGridEntry[], f: VaultFilterState): VaultGridEntry[] {
-  const q = f.search.trim().toLowerCase();
+  const q = prepare(f.search.trim());
+  const searching = q.words.length > 0;
   const tag = f.tag?.toLowerCase() ?? null;
+  // Forgiving match on title, then director and cast (typos, half-typed words, any order).
+  const matchTier = new Map<string, number>();
 
   const result = entries.filter(e => {
     const m = e.movie;
-    if (q) {
-      const hit = m.title?.toLowerCase().includes(q)
-        || m.director?.toLowerCase().includes(q)
-        || m.cast_names.some(n => n.toLowerCase().includes(q));
-      if (!hit) return false;
+    if (searching) {
+      const s = score(q, [{ text: m.title }, { text: m.director, weight: 0.7 }, { text: m.cast_names.join(', '), weight: 0.6 }]);
+      if (!s) return false;
+      matchTier.set(e.id, tier(s));
     }
     if (f.genre && e.subgenre !== f.genre) return false;
     if (tag && !(e.secondary_tag ?? '').toLowerCase().split(',').some(t => t.trim() === tag)) return false;
@@ -139,6 +142,8 @@ export function applyVaultFilters(entries: VaultGridEntry[], f: VaultFilterState
     case 'recent':       result.sort(byNewest); break;
     case 'verdict':      result.sort((a, b) => verdictRank(a) - verdictRank(b) || (b.total ?? 0) - (a.total ?? 0) || byNewest(a, b)); break;
   }
+  // Searching: the film you typed comes first; similar matches keep the order picked above.
+  if (searching) result.sort((a, b) => (matchTier.get(b.id) ?? 0) - (matchTier.get(a.id) ?? 0));
   return result;
 }
 

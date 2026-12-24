@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit, getClientIp } from '@/lib/ratelimit';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { isUnrestrictedUser } from '@/lib/guards';
+import { rankScore, suggestTitle } from '@/lib/titleSearch';
+import { prepare, score } from '@/lib/search';
+
+interface TmdbHit { title?: string; name?: string; original_title?: string; original_name?: string; genre_ids?: number[]; vote_count?: number }
 
 const TMDB_API_KEY = process.env.TMDB_API_KEY;
 
@@ -107,6 +111,19 @@ export async function GET(req: NextRequest) {
       });
     }
     
+    // First page: closest titles first (typos allowed), horror and better-known films ahead;
+    // and when little matches, a well-known title spelled nearly like the query.
+    if (page === 1 && Array.isArray(data.results)) {
+      const q = prepare(query.slice(0, 100));
+      const facts = (h: TmdbHit) => ({ title: h.title ?? h.name ?? '', original: h.original_title ?? h.original_name, genres: h.genre_ids, votes: h.vote_count });
+      data.results = (data.results as TmdbHit[])
+        .map((h, i) => ({ h, i, s: rankScore(q, facts(h)) }))
+        .sort((a, b) => b.s - a.s || a.i - b.i)
+        .map(x => x.h);
+      const good = (data.results as TmdbHit[]).filter(h => score(q, [{ text: h.title ?? h.name }]) >= 0.7).length;
+      if (good < 3 && type !== 'tv') data.suggestion = await suggestTitle(query.slice(0, 100));
+    }
+
     // Output varies by user (genre restriction), so only guest responses may be
     // shared-cached; signed-in users get a private (browser-only) cache.
     return NextResponse.json(data, {

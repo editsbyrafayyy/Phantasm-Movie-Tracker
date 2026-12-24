@@ -2,11 +2,13 @@
 
 import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Film, User, Plus, Skull, Gauge, History, Clock } from 'lucide-react';
+import { Search, Film, User, Plus, Skull, Gauge, History, Clock, Play, Pencil, CalendarHeart } from 'lucide-react';
 import { HauntedHouse, Coffin, WatchingEye, Gravestone, Planchette, type IconComponent } from '@/components/ui/HorrorIcons';
 import Modal from '@/components/ui/Modal';
 import { useAuth } from '@/components/layout/AuthProvider';
 import type { Entry } from '@/lib/types';
+import Marked from '@/components/ui/Marked';
+import { matches, search } from '@/lib/search';
 
 interface CommandPaletteModalProps {
   onClose:   () => void;
@@ -21,6 +23,9 @@ interface PaletteItem {
   run:      () => void;
   /** The heading it sits under. */
   group:    'Recent searches' | 'Recently opened' | 'Films' | 'Go to';
+  /** A film's quick Watch (Ctrl/⌘ ↵) and, on your own film, Edit (Shift ↵). */
+  watch?:   () => void;
+  edit?:    () => void;
 }
 
 // Owner vault is fetched once, the first time the palette opens, then reused.
@@ -47,7 +52,8 @@ function rememberSearch(q: string) {
 
 export default function CommandPaletteModal({ onClose, onShuffle }: CommandPaletteModalProps) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const isSiteOwner = profile?.role === 'owner';
   const [query, setQuery] = useState('');
   const [entries, setEntries] = useState<Entry[]>(() => vaultCache ?? []);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -93,10 +99,9 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
       run:   go(`/vault/${f.id}`),
     }));
 
+    // Forgiving: "conjring" finds The Conjuring, "saw 2" finds Saw II, best match first.
     const films: PaletteItem[] = q
-      ? entries
-          .filter(e => e.movie?.title?.toLowerCase().includes(q))
-          .slice(0, 6)
+      ? search(entries.filter(e => e.movie?.title), raw, e => [{ text: e.movie.title }, { text: e.movie.director, weight: 0.7 }], 6)
           .map(e => ({
             key:   `film-${e.id}`,
             label: e.movie.title,
@@ -104,6 +109,9 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
             icon:  Film,
             group: 'Films' as const,
             run:   go(`/vault/${e.id}`),
+            // These are the owner's films: anyone signed in can play one; only the owner edits.
+            watch: user && (e.movie.omdb_id || e.movie.tmdb_id) ? go(`/stream/${e.movie.omdb_id || e.movie.tmdb_id}`) : undefined,
+            edit:  isSiteOwner ? go((e.total ?? 0) > 0 ? `/update?id=${e.id}` : `/vault/rate?start=${e.id}`) : undefined,
           }))
       : [];
 
@@ -116,11 +124,12 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
         { key: 'profile',   label: 'Profile',         icon: User,      run: go('/profile') },
         { key: 'add',       label: 'Log a film',      icon: Plus,      run: go('/add') },
         { key: 'rate',      label: 'Score films without a score', icon: Gauge, run: go('/vault/rate') },
+        { key: 'recap',     label: 'Your year in horror',  icon: CalendarHeart, run: go('/recap') },
       ] : []),
       { key: 'taste',     label: `${process.env.NEXT_PUBLIC_OWNER_USERNAME ?? 'Rafayyy'}’s taste`, icon: Skull, run: go('/taste') },
       { key: 'shuffle',   label: 'Film roulette',     icon: Planchette, run: () => { onClose(); onShuffle(); } },
     ] as Omit<PaletteItem, 'group'>[])
-      .filter(item => !q || item.label.toLowerCase().includes(q))
+      .filter(item => !q || matches(raw, item.label))
       .map(item => ({ ...item, group: 'Go to' as const }));
 
     // Anything not in the vault: look for it on Stream.
@@ -134,7 +143,7 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
       : [];
 
     return [...recentSearches, ...recentFilms, ...films, ...onStream, ...logIt, ...nav];
-  }, [query, entries, user, router, onClose, onShuffle, searches, opened]);
+  }, [query, entries, user, isSiteOwner, router, onClose, onShuffle, searches, opened]);
 
   function forgetSearches() {
     try { localStorage.removeItem(SEARCHES_KEY); } catch { /* storage blocked */ }
@@ -160,30 +169,50 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
       setActiveIndex(i => (items.length ? (Math.min(i, items.length - 1) - 1 + items.length) % items.length : 0));
     } else if (e.key === 'Enter' && safeIndex >= 0) {
       e.preventDefault();
-      items[safeIndex].run();
+      const item = items[safeIndex];
+      if ((e.metaKey || e.ctrlKey) && item.watch) item.watch();
+      else if (e.shiftKey && item.edit) item.edit();
+      else item.run();
     }
   }
 
   const renderRow = (item: PaletteItem, index: number) => {
     const Icon = item.icon;
     const active = index === safeIndex;
+    const quick = item.watch || item.edit;
+    // Focus stays in the search box (aria-activedescendant), so a row needn't be a button. A film
+    // row can't be one anyway: it holds its own small Watch and Edit buttons, which mouse and touch
+    // use. Keyboards have Ctrl/⌘ ↵ and Shift ↵ instead, so the buttons are hidden from screen readers.
     return (
-      <button
+      <div
         key={item.key}
         id={`${listId}-${index}`}
-        type="button"
         role="option"
         aria-selected={active}
-        tabIndex={-1}
+        aria-keyshortcuts={quick ? [item.watch && 'Control+Enter', item.edit && 'Shift+Enter'].filter(Boolean).join(' ') : undefined}
         data-index={index}
-        className={`palette-row${active ? ' is-active' : ''}`}
+        className={`palette-row${active ? ' is-active' : ''}${quick ? ' has-quick' : ''}`}
         onClick={item.run}
         onMouseMove={() => { if (!active) setActiveIndex(index); }}
       >
         <Icon size={16} aria-hidden="true" />
-        <span className="palette-row-label">{item.label}</span>
+        <span className="palette-row-label">{item.group === 'Films' ? <Marked text={item.label} query={query} /> : item.label}</span>
         {item.meta && <span className="palette-row-meta">{item.meta}</span>}
-      </button>
+        {quick && (
+          <span className="palette-row-quick" aria-hidden="true">
+            {item.watch && (
+              <button type="button" tabIndex={-1} className="palette-quick" title="Watch (Ctrl ↵)" onClick={e => { e.stopPropagation(); item.watch!(); }}>
+                <Play size={14} />
+              </button>
+            )}
+            {item.edit && (
+              <button type="button" tabIndex={-1} className="palette-quick" title="Edit (Shift ↵)" onClick={e => { e.stopPropagation(); item.edit!(); }}>
+                <Pencil size={14} />
+              </button>
+            )}
+          </span>
+        )}
+      </div>
     );
   };
 
@@ -232,7 +261,9 @@ export default function CommandPaletteModal({ onClose, onShuffle }: CommandPalet
       <div className="palette-footer" aria-hidden="true">
         <span><kbd className="palette-kbd">↑</kbd><kbd className="palette-kbd">↓</kbd> navigate</span>
         <span><kbd className="palette-kbd">↵</kbd> open</span>
-        <span><kbd className="palette-kbd">Ctrl K</kbd> toggle</span>
+        {safeIndex >= 0 && items[safeIndex].watch && <span><kbd className="palette-kbd">Ctrl ↵</kbd> watch</span>}
+        {safeIndex >= 0 && items[safeIndex].edit && <span><kbd className="palette-kbd">Shift ↵</kbd> edit</span>}
+        <span className="palette-footer-end"><kbd className="palette-kbd">Ctrl K</kbd> toggle</span>
       </div>
     </Modal>
   );

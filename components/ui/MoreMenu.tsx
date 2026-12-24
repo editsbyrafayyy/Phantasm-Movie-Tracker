@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import ActionSheet from './ActionSheet';
 import { usePhone } from './usePhone';
+import { usePlacement } from './usePlacement';
+import { usePresence } from './usePresence';
 
 export interface MoreMenuItem {
   label:    string;
@@ -25,17 +27,21 @@ export default function MoreMenu({ items, label = 'More actions', title, classNa
   const phone = usePhone();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const id = useId();
+  // Desktop list: placed where it fits, and kept a moment after closing so it can animate out.
+  const { mounted, closing } = usePresence(open && !phone);
+  usePlacement(open && !phone, button, list);
 
   useEffect(() => {
     if (!open || phone) return;
-    const list = () => [...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
-    list()[0]?.focus();
+    const items = () => [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    items()[0]?.focus();
     const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
     const keys = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setOpen(false); button.current?.focus(); return; }
       if (e.key === 'Tab') { setOpen(false); return; }
-      const all = list();
+      const all = items();
       const at = all.indexOf(document.activeElement as HTMLButtonElement);
       const to = e.key === 'ArrowDown' ? (at + 1) % all.length
         : e.key === 'ArrowUp' ? (at - 1 + all.length) % all.length
@@ -68,8 +74,8 @@ export default function MoreMenu({ items, label = 'More actions', title, classNa
           onClose={() => { setOpen(false); button.current?.focus(); }}
         />
       )}
-      {open && !phone && (
-        <div id={id} role="menu" aria-label={label} className="pop-menu more-menu-list">
+      {mounted && !phone && (
+        <div ref={list} id={id} role="menu" aria-label={label} className={`pop-menu more-menu-list${closing ? ' is-closing' : ''}`}>
           {items.map(item => (
             <button
               key={item.label}

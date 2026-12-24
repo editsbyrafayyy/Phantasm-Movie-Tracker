@@ -1,6 +1,7 @@
 import { gridPosterUrl, phonePosterUrl } from '@/components/vault/posterSrc';
 import { scoresOf } from '@/lib/dial';
 import type { Entry, HeroSlide, HomeCard, HomeSearchHit } from '@/lib/types';
+import type { SearchField } from '@/lib/search';
 
 /**
  * Entry → the few fields the home page shows. Full entries carry cast lists, plots and
@@ -42,9 +43,14 @@ function castNames(e: Entry): string[] {
   return (e.movie.cast_list ?? []).map(c => (typeof c === 'string' ? c : c?.name) ?? '');
 }
 
-/** Title, director, cast, subgenre, tags and notes — the same fields the home search always covered. */
-export function matchesSearch(e: Entry, q: string): boolean {
-  const has = (v: string | null | undefined) => !!v && v.toLowerCase().includes(q);
-  return has(e.movie.title) || has(e.movie.director) || has(e.subgenre) || has(e.secondary_tag) || has(e.notes)
-    || castNames(e).some(has) || !!e.custom_tags?.some(has);
+/** Title, director, cast, subgenre, tags and notes — the fields the home search covers, best first. */
+export function searchFields(e: Entry): SearchField[] {
+  return [
+    { text: e.movie.title },
+    { text: e.movie.director, weight: 0.7 },
+    { text: castNames(e).join(', '), weight: 0.6 },
+    { text: e.subgenre, weight: 0.6 },
+    { text: [e.secondary_tag, ...(e.custom_tags ?? [])].filter(Boolean).join(', '), weight: 0.5 },
+    { text: e.notes, weight: 0.4 },
+  ];
 }

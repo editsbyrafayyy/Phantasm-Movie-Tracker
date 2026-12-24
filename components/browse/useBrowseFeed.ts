@@ -25,7 +25,12 @@ interface FeedState {
   hasMore:   boolean;
   status:    FeedStatus;
   error:     string | null;
+  /** A search that found little: the well-known title it was probably meant to be. */
+  suggestion: string | null;
 }
+
+// "Did you mean" answers by query key, so a cached page brings its suggestion back too.
+const suggestionFor = new Map<string, string | null>();
 
 /** Above this many pages infinite scroll stops and a manual button takes over (protects API quota). */
 export const MAX_AUTO_PAGES = 15;
@@ -70,6 +75,10 @@ function endpointFor(q: FeedQuery, page: number, filterMap: Record<string, Genre
   if (f?.genres)        params.set('with_genres', f.genres);
   if (f?.keywords)      params.set('with_keywords', f.keywords);
   if (f?.withoutGenres) params.set('without_genres', f.withoutGenres);
+  // Series get far fewer ratings than films, so their floor is lower.
+  if (f?.minVotes)      params.set('vote_count.gte', String(q.mediaType === 'tv' ? Math.ceil(f.minVotes / 5) : f.minVotes));
+  if (f?.sort)          params.set('sort_by', f.sort);
+  if (f?.releasedBefore) params.set('released_before', f.releasedBefore);
   return `/api/tmdb/discover?${params.toString()}`;
 }
 
@@ -88,6 +97,7 @@ function applyPage(
     hasMore: results.length > 0 && page < Math.min(totalPages, 500),
     status: 'ready',
     error: null,
+    suggestion: suggestionFor.get(key) ?? null,
   };
 }
 
@@ -96,7 +106,7 @@ const INITIAL_QUERY: FeedQuery = { mediaType: 'movie', query: '', genre: null };
 /** As many of the first `pages` pages as are still cached, or a loading feed. */
 function initialFeed(q: FeedQuery, pages: number): FeedState {
   const key = keyOf(q);
-  let state: FeedState = { key, mediaType: q.mediaType, movies: [], page: 0, hasMore: true, status: 'loading', error: null };
+  let state: FeedState = { key, mediaType: q.mediaType, movies: [], page: 0, hasMore: true, status: 'loading', error: null, suggestion: null };
   for (let p = 1; p <= Math.max(1, pages); p++) {
     const cached = readCache(key, p);
     if (!cached) break;
@@ -152,6 +162,7 @@ export function useBrowseFeed(filterMap: Record<string, GenreFilterConfig>, star
 
         const results: TmdbDiscoverMovie[] = Array.isArray(data.results) ? data.results : [];
         const totalPages = Math.min(Number(data.total_pages) || 1, 500);
+        if (page === 1) suggestionFor.set(key, typeof data.suggestion === 'string' ? data.suggestion : null);
         writeCache(key, page, results, totalPages);
         softErrorsRef.current = 0;
         setFeed(prev => applyPage(prev, key, q.mediaType, page, results, totalPages));
@@ -162,7 +173,7 @@ export function useBrowseFeed(filterMap: Record<string, GenreFilterConfig>, star
         if (page === 1) {
           // Nothing trustworthy to show for this query — surface the error immediately.
           setFeed({
-            key, mediaType: q.mediaType, movies: [], page: 0, hasMore: false, status: 'error',
+            key, mediaType: q.mediaType, movies: [], page: 0, hasMore: false, status: 'error', suggestion: null,
             error: rateLimited ? 'Too many requests. Wait a moment and try again.' : 'Couldn’t load titles. Check your connection and try again.',
           });
           return;
@@ -303,6 +314,7 @@ export function useBrowseFeed(filterMap: Record<string, GenreFilterConfig>, star
     swapping:     (feed.status === 'loading' && feed.movies.length > 0) || (isStale && feed.status !== 'error'),
     loadingMore:  feed.status === 'loadingMore',
     isEmpty:      feed.status === 'ready' && feed.movies.length === 0 && !isStale,
+    suggestion:   isStale ? null : feed.suggestion,
     autoLoadCapped: feed.page >= MAX_AUTO_PAGES,
     loadMore, retry,
     sentinelRef:  setSentinel,

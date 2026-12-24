@@ -9,6 +9,7 @@ import StarField        from '@/components/StarField';
 import GlobalShortcuts  from '@/components/layout/GlobalShortcuts';
 import AppUpdates       from '@/components/layout/AppUpdates';
 import InstallTip       from '@/components/layout/InstallTip';
+import FinishedNudge from '@/components/layout/FinishedNudge';
 import PullToRefresh    from '@/components/layout/PullToRefresh';
 import RowPlaces        from '@/components/layout/RowPlaces';
 import MobileBottomNav  from '@/components/layout/MobileBottomNav';
@@ -95,6 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PullToRefresh />
           <RowPlaces />
           <AppUpdates />
+          <FinishedNudge />
           <InstallTip />
         </AuthProvider>
       </body>

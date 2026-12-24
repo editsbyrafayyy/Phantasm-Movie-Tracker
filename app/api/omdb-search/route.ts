@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { searchOmdb } from '@/lib/omdb';
+import { searchTitles } from '@/lib/titleSearch';
 import { rateLimit, getClientIp } from '@/lib/ratelimit';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { isUnrestrictedUser } from '@/lib/guards';
@@ -102,9 +103,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const results = await searchOmdb(q);
-    // Note: OMDB search results don't include genre metadata — genre restriction is
-    // enforced at the /api/add-movie level when full movie details are fetched.
+    // An IMDb id goes straight to OMDb; a title asks TMDB and OMDb together, forgiving typos.
+    const results = /^tt\d{7,8}$/i.test(q) ? await searchOmdb(q) : await searchTitles(q.slice(0, 100));
+    // Note: genre restriction is enforced at the /api/add-movie level when full movie
+    // details are fetched, so every user sees the same suggestions.
     return NextResponse.json(results, {
       headers: {
         'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',

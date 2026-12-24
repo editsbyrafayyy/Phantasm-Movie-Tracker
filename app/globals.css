@@ -49,7 +49,7 @@ html, body {
   /* Chart colors */
   --chart-grid:  rgba(255, 255, 255, 0.05);
   --chart-axis:  #2a2a2a;
-  --chart-label: #606060;
+  --chart-label: #7a7a7a;
   --chart-active:#e63232;
 
   /* Typography — next/font registers generated family names, so the
@@ -86,6 +86,7 @@ html, body {
   --fs-title: 28px;
   /* Every floating panel: menus, dropdowns, popovers, dialogs. */
   --float-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  --dock:        24px;   /* where notices sit above the bottom edge; the phone tab bar raises it */
 
   /* Space between the sections of a page. */
   --section-gap: 48px;
@@ -335,6 +336,11 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; }
   [data-tip-align="end"]::after { left: auto; right: 0; transform: translateY(-3px); }
   [data-tip-align="end"]:hover::after,
   [data-tip-align="end"]:focus-visible::after { transform: none; }
+  /* Set by GlobalShortcuts when the window's edge is close: slide in from it, or open above. */
+  [data-tip-x="start"]::after { left: 0; transform: translateY(-3px); }
+  [data-tip-x="end"]::after { left: auto; right: 0; transform: translateY(-3px); }
+  :is([data-tip-x="start"], [data-tip-x="end"]):is(:hover, :focus-visible)::after { transform: none; }
+  [data-tip-y="above"]::after { top: auto; bottom: calc(100% + 8px); }
 }
 
 /* Secondary button — dark surface with border (pairs with .btn-primary) */
@@ -416,7 +422,24 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; }
 .pop-menu-item.is-danger:hover:not(:disabled),
 .pop-menu-item.is-danger:focus-visible { background:var(--red-dim);color:#ff8a8a; }
 .more-menu { position:relative; }
-.more-menu-list { position:absolute;top:calc(100% + 6px);right:0;z-index:60; }
+.more-menu-list { position:absolute;top:calc(100% + 6px);right:0;z-index:60;overflow-y:auto;overscroll-behavior:contain; }
+
+/* ── Floating panels: placed where they fit (components/ui/usePlacement.ts), and closing on the way out ── */
+/* Each opens out of its button: below it, or above when there's more room there (data-side),
+   and slid sideways (--shift-x) when the screen edge is close. */
+:is(.more-menu-list, .custom-select-dropdown) { translate:var(--shift-x, 0) 0;transform-origin:top right; }
+.custom-select-dropdown { transform-origin:top left; }
+.custom-select-dropdown.align-right { transform-origin:top right; }
+:is(.more-menu-list, .custom-select-dropdown)[data-side="above"] { top:auto !important;bottom:calc(100% + 6px);transform-origin:bottom right; }
+.custom-select-dropdown[data-side="above"]:not(.align-right) { transform-origin:bottom left; }
+.more-menu-list, .custom-select-dropdown { animation:pop-in var(--dur-fast) var(--ease-out) both; }
+:is(.more-menu-list, .custom-select-dropdown).is-closing { animation:pop-out .12s ease-in both;pointer-events:none; }
+@keyframes pop-in { from { opacity:0;transform:scale(.96) translateY(var(--pop-from, -4px)); } }
+@keyframes pop-out { to { opacity:0;transform:scale(.97) translateY(var(--pop-from, -4px)); } }
+[data-side="above"] { --pop-from:4px; }
+@media (prefers-reduced-motion: reduce) {
+  .more-menu-list, .custom-select-dropdown, :is(.more-menu-list, .custom-select-dropdown).is-closing { animation:none; }
+}
 
 /* ── Pull to refresh (home-screen app) and the new-version notice ───────────────── */
 html.is-standalone { overscroll-behavior-y: none; }
@@ -430,9 +453,12 @@ html.is-standalone { overscroll-behavior-y: none; }
 .update-bar { position: fixed; z-index: 960; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 6px 6px 6px 16px; border: 1px solid var(--border-mid); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--float-shadow); color: var(--text-dim); animation: card-rise .45s var(--spring); }
 .update-bar p { margin: 0 4px 0 0; font-size: var(--fs-sm); color: var(--text); }
 .update-bar .btn-primary { width: auto; min-height: var(--btn-sm); padding: 0 16px; }
-@media (max-width: 768px) { .update-bar { left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } .update-bar p { flex: 1; } }
+.finished-nudge p { min-width: 0; overflow: hidden; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.finished-nudge strong { font-weight: 600; }
+.finished-nudge > svg { flex: none; color: var(--red); }
+@media (max-width: 768px) { .update-bar { left: 12px; right: 12px; bottom: calc(var(--dock) + var(--dock-lift, 0px)); transition: bottom .32s var(--ease-out); } .update-bar p { flex: 1; } }
 /* One-time tip on a phone browser: install to the home screen (components/layout/InstallTip.tsx). */
-.install-tip { position:fixed;z-index:955;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:12px;padding:10px 6px 10px 10px;border:1px solid var(--border-mid);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--float-shadow);animation:card-rise .45s var(--spring); }
+.install-tip { position:fixed;z-index:955;left:12px;right:12px;bottom:calc(var(--dock) + var(--dock-lift, 0px));transition:bottom .32s var(--ease-out);display:flex;align-items:center;gap:12px;padding:10px 6px 10px 10px;border:1px solid var(--border-mid);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--float-shadow);animation:card-rise .45s var(--spring); }
 .install-tip-icon { flex:none;width:40px;height:40px;border-radius:10px; }
 .install-tip-text { flex:1;min-width:0; }
 .install-tip-title { margin:0;font-size:var(--fs-sm);font-weight:600;color:var(--text); }
@@ -501,6 +527,11 @@ html.is-standalone { overscroll-behavior-y: none; }
 .modal-sm { max-width: 400px; }
 .modal-md { max-width: 520px; }
 .modal-lg { max-width: 760px; }
+/* The Trailer pop-up (components/ui/TrailerButton.tsx): wide, 16:9, video edge to edge. */
+.modal-panel.trailer-modal { max-width: 960px; }
+.trailer-title-accent { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--red); text-transform: none; letter-spacing: 0; }
+.trailer-frame { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: #000; }
+.trailer-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .modal-head {
   display: flex;
   align-items: center;
@@ -520,10 +551,10 @@ html.is-standalone { overscroll-behavior-y: none; }
 @keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalRise { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
-  .modal-root { align-items: flex-end; padding: 0; }
+  .modal-root { align-items: flex-end; padding: 0 0 var(--kb, 0px); transition: padding-bottom .2s var(--ease-out); }
   .modal-panel {
     max-width: none;
-    max-height: 88svh;
+    max-height: min(88svh, calc(100% - 16px));
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     border-bottom: none;
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -533,6 +564,14 @@ html.is-standalone { overscroll-behavior-y: none; }
   .modal-panel::before { content:'';position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--border-strong);pointer-events:none; }
 }
 @keyframes sheetRise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* On the way out: the scrim fades, the panel sinks (a phone sheet slides back down). */
+.modal-root.is-closing { pointer-events: none; }
+.modal-root.is-closing .modal-scrim { animation: modalFadeOut .16s ease forwards; }
+.modal-root.is-closing .modal-panel { animation: modalSink .16s ease-in forwards; }
+@keyframes modalFadeOut { to { opacity: 0; } }
+@keyframes modalSink { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (max-width: 640px) { .modal-root.is-closing .modal-panel { animation: sheetSink .18s ease-in forwards; } }
+@keyframes sheetSink { to { transform: translateY(100%); } }
 
 /* ── Compact title bar — the film's name, score and Watch once the big title scrolls away ── */
 .title-bar { position:fixed;top:56px;left:0;right:0;z-index:900;background:rgba(8,8,8,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);transform:translateY(-100%);opacity:0;pointer-events:none;transition:transform var(--dur) var(--ease-out),opacity var(--dur-fast) var(--ease-out); }
@@ -552,8 +591,8 @@ html.is-standalone { overscroll-behavior-y: none; }
 .action-sheet-list { display:flex;flex-direction:column; }
 .action-sheet-item { display:flex;align-items:center;gap:14px;width:100%;min-height:var(--btn-lg);padding:0 12px;background:none;border:0;border-radius:var(--radius);color:var(--text);font-family:var(--font-sans);font-size:var(--fs-md);font-weight:400;text-align:left;text-decoration:none;cursor:pointer;transition:background var(--dur-fast) var(--ease-out); }
 .action-sheet-item svg { flex:none;color:var(--text-dim); }
-.action-sheet-item:hover:not(:disabled),
 .action-sheet-item:focus-visible { background:var(--surface-2);outline:none; }
+@media (hover: hover) { .action-sheet-item:hover:not(:disabled) { background:var(--surface-2); } }
 .action-sheet-item:active:not(:disabled) { background:var(--surface-3); }
 .action-sheet-item:disabled { opacity:.4;cursor:not-allowed; }
 .action-sheet-item.is-danger, .action-sheet-item.is-danger svg { color:#ff6b6b; }
@@ -677,7 +716,7 @@ html.is-standalone { overscroll-behavior-y: none; }
   transition:   border-color var(--dur) var(--ease-out), background var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
   appearance:   none;
 }
-.field-input::placeholder { color: rgba(255, 255, 255, 0.2); }
+.field-input::placeholder { color: var(--text-muted); }
 .field-input:focus {
   border-color: var(--red);
   background:   rgba(230, 50, 50, 0.04);
@@ -1021,7 +1060,7 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
   transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
 }
 .form-input::placeholder {
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--text-muted);
 }
 .form-input:hover:not(:disabled) {
   background: #0d0d0d;
@@ -1103,7 +1142,7 @@ select.form-input {
   backdrop-filter: blur(12px);
 }
 @media (max-width: 768px) {
-  .form-submit-bar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .form-submit-bar { bottom: var(--dock); }
 }
 .form-submit-row { display: flex; align-items: center; gap: 16px; }
 .form-total { display: flex; flex-direction: column; align-items: flex-start; flex-shrink: 0; min-width: 76px; }
@@ -1357,7 +1396,7 @@ button.subgenre-makeup-item[aria-pressed="true"] .subgenre-makeup-pct { color:va
 .vault-bulk-text-btn:hover { color:var(--text);background:var(--surface-3); }
 .movie-grid.is-selecting { padding-bottom:72px; }
 @media (max-width:768px) {
-  .vault-bulk-bar { left:12px;right:12px;width:auto;margin:0;bottom:calc(76px + env(safe-area-inset-bottom, 0px));padding:6px 6px 6px 14px; }
+  .vault-bulk-bar { left:12px;right:12px;width:auto;margin:0;bottom:var(--dock);padding:6px 6px 6px 14px; }
   .vault-bulk-count { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis; }
   .vault-bulk-copy { padding:0 12px; }
 }
@@ -1472,6 +1511,55 @@ button.subgenre-makeup-item[aria-pressed="true"] .subgenre-makeup-pct { color:va
 .movie-grid.is-big { grid-template-columns:repeat(4,minmax(0,1fr)); }
 @media (max-width:900px) { .movie-grid.is-big { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:640px) { .movie-grid.is-big { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* Phones: pinched to 2, 3 or 4 to a row (components/vault/useGridPinch.ts). Peak stays one bigger. */
+@media (max-width:640px) {
+  .vault-grid-area[data-cols="2"] .movie-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px; }
+  .vault-grid-area[data-cols="4"] .movie-grid { grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px; }
+  .vault-grid-area[data-cols="2"] .movie-grid.is-big { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .vault-grid-area[data-cols="4"] .movie-grid.is-big { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .vault-grid-area[data-cols="4"] .movie-card .movie-card-title { font-size:var(--fs-xs); }
+}
+/* Vault cards, mouse only: resting on a poster brings up the plot's first line and the eight
+   scores as bars (components/vault/MovieCard.tsx). The score badge's dial keeps the full breakdown. */
+.movie-card-preview { display: none; }
+@media (hover: hover) and (min-width: 1024px) {
+  .movie-card-preview { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; position: absolute; inset: 0; padding: 12px; background: linear-gradient(to top, rgba(8,8,8,.97) 0%, rgba(8,8,8,.88) 50%, rgba(8,8,8,.15) 100%); opacity: 0; transform: translateY(6px); transition: opacity .2s var(--ease-out), transform .25s var(--ease-out); pointer-events: none; }
+  html:not(.is-scrolling) .movie-card-item:hover .movie-card-preview { opacity: 1; transform: none; transition-delay: .5s; }
+  .movie-card-preview-plot { font-size: var(--fs-xs); line-height: 1.45; color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .movie-card-preview-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; }
+  .movie-card-preview-bar { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .movie-card-preview-bar em { order: -1; font-style: normal; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .5px; line-height: 1; color: var(--text-muted); text-transform: uppercase; }
+  .movie-card-preview-bar > span { position: relative; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .movie-card-preview-bar > span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--fill) * 100%); background: var(--red); border-radius: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .movie-card-preview { transition: none; transform: none; } }
+
+/* Stream cards, mouse only: resting on a poster brings up its synopsis (components/browse/BrowseCard.tsx). */
+.browse-card-preview { display: none; }
+@media (hover: hover) and (min-width: 1024px) {
+  .browse-card-preview { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; position: absolute; inset: 0; padding: 12px; background: linear-gradient(to top, rgba(8,8,8,.96) 0%, rgba(8,8,8,.86) 45%, rgba(8,8,8,.2) 100%); opacity: 0; transform: translateY(6px); transition: opacity .2s var(--ease-out), transform .25s var(--ease-out); pointer-events: none; }
+  html:not(.is-scrolling) .browse-card-link:hover .browse-card-preview { opacity: 1; transform: none; transition-delay: .45s; }
+  .browse-card-preview-score { font-size: var(--fs-xs); font-weight: 600; color: #f5c451; letter-spacing: .5px; }
+  .browse-card-preview-plot { margin: 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .browse-card-preview { transition: none; transform: none; } }
+
+/* A poster on its way: the tiny copy, blurred, until the real one arrives (components/vault/posterSrc.ts). */
+:is(.movie-card-poster, .browse-card-poster, .watchlist-card-poster)[style*="--ph"]::before {
+  content: ""; position: absolute; inset: -10px; background: var(--ph) center / cover no-repeat;
+  filter: blur(10px) saturate(1.15); opacity: .8; pointer-events: none;
+}
+:is(.movie-card-poster, .browse-card-poster, .watchlist-card-poster):has(img:is([data-loaded], :not(.fade-img)))::before { content: none; }
+
+/* Watch Later posters can be flicked away sideways on touch screens (components/ui/useSwipeAway.ts). */
+@media (hover: none) { .watchlist-grid:not(.is-editing) .watchlist-card { touch-action: pan-y; } }
+.watchlist-card.is-swiping { position: relative; z-index: 5; will-change: transform; }
+/* What letting go does, once the poster is far enough over (components/ui/useSwipeAway.ts). */
+.watchlist-card[data-swipe]::before { position: absolute; top: 38%; z-index: 3; white-space: nowrap; padding: 4px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text); pointer-events: none; animation: pop-in .14s var(--ease-out); }
+/* In the gap the poster leaves behind, so it stays on screen. */
+.watchlist-card[data-swipe="right"]::before { content: "Watch"; right: calc(100% + 14px); background: var(--red); }
+.watchlist-card[data-swipe="left"]::before { content: "Remove"; left: calc(100% + 14px); background: var(--surface-2); border: 1px solid var(--border-strong); }
+.grid-cols-hint { position:fixed;left:50%;top:calc(56px + 16px);z-index:950;margin:0;padding:6px 14px;border-radius:999px;background:rgba(15,15,15,.92);border:1px solid var(--border-mid);color:var(--text);font-size:var(--fs-xs);font-weight:600;letter-spacing:.5px;transform:translateX(-50%);pointer-events:none;animation:pop-in var(--dur-fast) var(--ease-out) both; }
 .is-big .movie-card-poster { border-color:color-mix(in srgb, var(--recommend-peak) 45%, transparent); }
 .is-mixed .is-garbage .movie-card-poster { filter:grayscale(.8) brightness(.6);transition:filter .4s var(--ease-out),border-color var(--dur); }
 .is-mixed .is-garbage:hover .movie-card-poster,
@@ -1596,7 +1684,7 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 .toast-undo-btn:hover { background:rgba(255,255,255,.22); }
 @media (prefers-reduced-motion: reduce) { .toast, .toast.toast-visible { transition:opacity var(--dur-fast) var(--ease-out);transform:none; } }
 /* Phones: sit above the bottom tab bar + safe area */
-@media (max-width:768px) { .toast { right:16px;left:16px;bottom:calc(64px + env(safe-area-inset-bottom, 0px) + 12px);max-width:none; } }
+@media (max-width:768px) { .toast { right:16px;left:16px;bottom:calc(var(--dock) + var(--dock-lift, 0px) + var(--toast-lift, 0px));max-width:none;transition:opacity var(--dur) var(--ease-out),transform var(--dur) var(--ease-out),bottom .32s var(--ease-out); } }
 
 /* ── Notifications dialog (components/ui/ToastHistoryModal.tsx) ─────────────── */
 .toast-history-btn { position: relative; }
@@ -1684,6 +1772,15 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 .palette-row.is-active svg { color: var(--red); }
 .palette-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette-row-meta { font-size: var(--fs-xs); color: var(--text-muted); flex-shrink: 0; }
+/* A film row's Watch and Edit: shown on the highlighted row (always, on touch). */
+.palette-row-quick { display: flex; gap: 4px; flex-shrink: 0; margin: -4px -4px -4px 0; }
+.palette-quick { display: inline-flex; align-items: center; justify-content: center; width: var(--btn-sm); height: var(--btn-sm); border: 1px solid var(--border-mid); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-dim); cursor: pointer; transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast); }
+.palette-row.is-active .palette-quick svg { color: inherit; }
+@media (hover: hover) {
+  .palette-row:not(.is-active) .palette-row-quick { visibility: hidden; }
+  .palette-quick:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-3); }
+}
+.palette-footer-end { margin-left: auto; }
 .palette-empty { padding: 24px 10px; text-align: center; font-size: var(--fs-sm); color: var(--text-muted); }
 .palette-footer {
   display: flex;
@@ -1757,6 +1854,8 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 .omdb-thumb-fallback { display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted); }
 .omdb-item-title { font-size:var(--fs-sm);font-weight:600;color:var(--text);flex:1; }
 .omdb-item-year { font-size:var(--fs-xs);color:var(--text-muted); }
+.omdb-item-owned { flex:none;padding:2px 8px;border-radius:999px;background:var(--red-dim);color:#ff8a8a;font-size:var(--fs-xs);font-weight:600;white-space:nowrap; }
+.omdb-dropdown[data-side="above"] { top:auto;bottom:calc(100% + 4px); }
 .omdb-skip { border-top:1px solid var(--border);margin-top:4px;padding:4px; }
 .omdb-skip-btn { width:100%;min-height:40px;padding:7px 10px;font-size:var(--fs-xs);color:var(--text-muted);background:none;border:none;cursor:pointer;text-align:center;border-radius:var(--radius);transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out); }
 .omdb-skip-btn:hover { background:rgba(255,255,255,.04);color:var(--text); }
@@ -1852,6 +1951,22 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 .pstat-bar-head { font-size:var(--fs-xs); color:var(--text-muted); margin-bottom:-2px; }
 .pstat-bar-head span:nth-child(n+3) { text-align:right; }
 .pstat-bar-name { font-size:var(--fs-sm); color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* A bar that opens its films in the Vault: the whole row is the link (components/profile/stats/vaultLink.ts). */
+.pstat-bar-row.is-link { position:relative; margin:0 -8px; padding:4px 8px; border-radius:var(--radius-sm); transition:background var(--dur-fast); }
+.pstat-bar-row.is-link .pstat-bar-name { text-decoration:none; }
+.pstat-bar-row.is-link .pstat-bar-name::after { content:""; position:absolute; inset:0; border-radius:inherit; }
+.pstat-bar-row.is-link:active { background:var(--surface-2); }
+@media (hover:hover) {
+  .pstat-bar-row.is-link:hover { background:var(--surface-2); }
+  .pstat-bar-row.is-link:hover .pstat-bar-name { color:var(--text); }
+  .pstat-bar-row.is-link:hover .pstat-bar-fill { filter:brightness(1.2); }
+}
+.stat-stack-bar > a { display:block; height:100%; }
+@media (hover:hover) { .stat-stack-bar > a:hover { filter:brightness(1.25); } }
+.stat-legend-item.is-link { text-decoration:none; border-radius:var(--radius-sm); }
+@media (hover:hover) { .stat-legend-item.is-link:hover { color:var(--text); } }
+/* Touch: nothing tappable under 40px tall. */
+@media (pointer:coarse) { .pstat-bar-row.is-link, .stat-legend-item.is-link { min-height:40px; } }
 .pstat-bar-track { height:6px; border-radius:3px; background:var(--surface-3); overflow:hidden; }
 .pstat-bar-fill { display:block; height:100%; border-radius:3px; background:var(--red); }
 .pstat-bar-value { font-size:var(--fs-sm); font-variant-numeric:tabular-nums; color:var(--text); text-align:right; }
@@ -2464,7 +2579,7 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
   font-weight: 600;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.25);
+  color: var(--text-muted);
   border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 2px 8px;
   border-radius: 999px;
@@ -2628,6 +2743,9 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 .stream-main {
   margin-left: 0 !important;
   flex: 1;
+  /* A flex child grows to fit its widest content unless told otherwise: without this, a phone held
+     sideways (wider than 768px) got a player page 1566px wide with the video cut off on the right. */
+  min-width: 0;
   overflow: visible;
   padding-top: 0 !important; /* Space handled by outer main element */
 }
@@ -3255,7 +3373,7 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 }
 
 /* One-time tip on touch screens: posters hide their buttons until a long press. */
-.hold-hint { position:fixed;z-index:950;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:12px;max-width:520px;margin:0 auto;padding:8px 8px 8px 12px;border:1px solid var(--border-mid);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--float-shadow);animation:card-rise .45s var(--spring); }
+.hold-hint { position:fixed;z-index:950;left:12px;right:12px;bottom:calc(var(--dock) + var(--dock-lift, 0px));display:flex;align-items:center;gap:12px;max-width:520px;margin:0 auto;padding:8px 8px 8px 12px;border:1px solid var(--border-mid);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--float-shadow);animation:card-rise .45s var(--spring); }
 .hold-hint p { flex:1;margin:0;font-size:var(--fs-sm);line-height:1.4;color:var(--text-dim); }
 .hold-hint strong { font-weight:600;color:var(--text); }
 .hold-hint .btn-secondary { flex:none;min-height:var(--btn); }
@@ -3912,6 +4030,11 @@ html:not(.is-scrolling) .movie-card-item:hover .movie-card-genre-chip,
 /* Held upright, the video stays at the top while you scroll the rest. */
 @media (max-width:900px) and (orientation:portrait) {
   .watch-stage { position:sticky;top:56px;z-index:20; }
+}
+/* Held sideways, the whole video fits on screen under the navbar: as wide as that height allows, centred. */
+@media (orientation:landscape) and (max-height:520px) {
+  .watch-stage { width:min(100%, calc((100svh - 56px - 8px) * 16 / 9));margin-inline:auto; }
+  .watch-layout { padding-top:8px; }
 }
 
 /* Player skeleton (app/stream/[id]/loading.tsx) */
@@ -4733,7 +4856,7 @@ html[data-member] .home-page > .hero-carousel:has(+ .for-guest) { margin-bottom:
 
   /* Clearance for the fixed bottom tab bar lives on the root <main> (all routes) */
   main {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
 
   .stream-main {
@@ -4753,98 +4876,114 @@ html[data-member] .home-page > .hero-carousel:has(+ .for-guest) { margin-bottom:
 
   /* Movie detail mobile padding fix */
 
+  /* ── The dock: where floating things sit above the tab bar. Action bars take --dock; notices
+     (toasts, tips, hints) stack above any action bar via --dock-lift, and toasts above a tip. ── */
+  :root { --dock: calc(104px + env(safe-area-inset-bottom, 0px)); }                 /* clears the red button */
+  html:not([data-member]) { --dock: calc(76px + env(safe-area-inset-bottom, 0px)); } /* guests: no red button */
+  :root:has(.mobile-bottom-nav.is-tucked) { --dock: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  :root:has(.quick-rate-page) { --dock: calc(92px + env(safe-area-inset-bottom, 0px)); }  /* above its own bar */
+  :root:has(:is(.vault-bulk-bar, .form-submit-bar, .edit-bar, .tonight-bar)) { --dock-lift: 64px; }
+  :root:has(.install-tip, .update-bar, .hold-hint) { --toast-lift: 76px; }
+  :root:has(.update-bar) .install-tip { display: none; }
+  /* A real app update outranks "score it?" (components/layout/FinishedNudge.tsx). */
+  :root:has(.update-bar:not(.finished-nudge)) .finished-nudge { display: none; }
+
+  /* ── Bottom tab bar (MobileBottomNav): a bar that curves down around the raised red Log button.
+     The box reaches 20px below the screen so no gap ever shows under it; the bar itself is
+     painted by .mbn-bar, so the notch can be cut out of it. ── */
   .mobile-bottom-nav {
+    --icon-carve: #111;
     display: flex !important;
-    justify-content: space-around;
-    align-items: center;
+    align-items: stretch;
     position: fixed;
-    bottom: -20px !important; /* Shift down aggressively to hide any viewport gaps */
+    bottom: -20px !important;
     left: 0;
     right: 0;
-    height: calc(84px + env(safe-area-inset-bottom)) !important; /* Extend height down */
-    background: #080808 !important; /* Match page background — prevents grey OS nav bar area */
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 0 8px;
+    height: calc(84px + env(safe-area-inset-bottom)) !important;
+    padding: 0 6px calc(20px + env(safe-area-inset-bottom)) !important;
+    background: none !important;
     z-index: 1000;
-    padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important; /* Push up contents */
-    transition: transform .28s var(--ease-out);
+    transition: transform .32s var(--ease-out);
   }
-  /* Scrolling down: out of the way (MobileBottomNav decides when). */
-  .mobile-bottom-nav.is-tucked { transform: translateY(100%); }
+  /* Scrolling down: out of the way, red button included (MobileBottomNav decides when). */
+  .mobile-bottom-nav.is-tucked { transform: translateY(calc(100% + 36px)); }
   @media (prefers-reduced-motion: reduce) { .mobile-bottom-nav { transition: none; } }
 
+  .mbn-bar { position: absolute; inset: 0; display: flex; pointer-events: none; z-index: -1; filter: drop-shadow(0 -8px 18px rgba(0, 0, 0, .55)); }
+  .mbn-bar-side { flex: 1; background: #111; border-top: 1px solid rgba(255, 255, 255, .07); }
+  .mbn-bar-notch { flex: 0 0 98px; display: flex; flex-direction: column; }
+  .mbn-bar-notch svg { display: block; width: 98px; height: 40px; flex: none; }
+  .mbn-bar-notch .mbn-fill { fill: #111; }
+  .mbn-bar-notch .mbn-edge { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 1; }
+  .mbn-bar-notch::after { content: ""; flex: 1; background: #111; margin-top: -1px; }
+  .mbn-bar-flat { flex: 0 0 98px; background: #111; border-top: 1px solid rgba(255, 255, 255, .07); }
+
   .mobile-bottom-nav-link {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 4px;
-    position: relative;
-    color: rgba(242, 242, 242, 0.5);
+    justify-content: flex-start;
+    gap: 5px;
+    padding-top: 9px;
+    min-width: 0;
+    color: #8a8a8a;
     text-decoration: none;
     font-size: var(--fs-xs);
     font-weight: 500;
-    flex: 1;
-    height: 100%;
-    transition: var(--ui);
+    -webkit-touch-callout: none;
+    transition: color var(--dur-fast) var(--ease-out);
   }
-  /* Current page: a short red bar along the top edge, over the red icon. */
-  .mobile-bottom-nav-link.active:not(.mobile-bottom-nav-add)::before {
-    content: "";
+  .mobile-bottom-nav-link > span:last-child { white-space: nowrap; }
+  .mobile-bottom-nav-link.active { color: var(--red); }
+
+  /* Icons: the outline one, and the filled one that springs in for the current tab. */
+  .mbn-icon { position: relative; width: 24px; height: 24px; flex: none; }
+  .mbn-icon svg { position: absolute; inset: 0; transition: opacity .18s var(--ease-out), scale .45s var(--spring); }
+  .mbn-icon .mbn-on { opacity: 0; scale: .6; }
+  .mobile-bottom-nav-link.active .mbn-icon:has(.mbn-on) .mbn-off { opacity: 0; }
+  .mobile-bottom-nav-link.active .mbn-on { opacity: 1; scale: 1; }
+
+  /* Becoming the current tab, once: the window lights, the lid shifts, the eye blinks, a candle catches. */
+  .mbn-icon .win { transition: fill .6s; }
+  .mobile-bottom-nav-link.active .win { fill: #ffcf6b; }
+  .mobile-bottom-nav-link.just .horror-icon-house-filled .win { animation: mbn-light 1.1s ease-out; }
+  .mobile-bottom-nav-link.just .horror-icon-coffin-filled { animation: mbn-lid .7s var(--spring); transform-origin: 50% 92%; }
+  .mobile-bottom-nav-link.just .horror-icon-eye-filled { animation: mbn-blink .5s ease-in-out; }
+  .horror-icon-grave-filled .flame { transform-origin: 19.6px 15px; transform-box: view-box; }
+  .mobile-bottom-nav-link.just .horror-icon-grave-filled .flame { animation: mbn-flicker 1.2s ease-in-out; }
+  @keyframes mbn-light { 0% { fill: var(--icon-carve); } 35% { fill: #ffe2a3; } 100% { fill: #ffcf6b; } }
+  @keyframes mbn-lid { 35% { rotate: -9deg; translate: 0 -1px; } }
+  @keyframes mbn-blink { 45% { scale: 1 .08; } }
+  @keyframes mbn-flicker { 0% { opacity: 0; scale: .3; } 20% { opacity: 1; scale: 1.15; } 40% { scale: .9; } 60% { scale: 1.05; } }
+
+  /* The marker: a short glowing line under the current tab's label, gliding between tabs. */
+  .mbn-marker { position: absolute; left: 0; bottom: calc(20px + env(safe-area-inset-bottom) + 4px); width: 16px; height: 3px; margin-left: -8px; border-radius: 3px; background: var(--red); box-shadow: 0 0 10px 1px rgba(230, 50, 50, .7); opacity: 0; transition: transform .5s var(--spring), opacity .2s; pointer-events: none; }
+
+  /* The red button, raised into the notch. */
+  .mbn-centre { flex: 0 0 86px; position: relative; display: flex; justify-content: center; }
+  .mbn-fab {
     position: absolute;
-    top: -1px;
-    left: 50%;
-    width: 24px;
-    height: 2px;
-    margin-left: -12px;
-    border-radius: 0 0 2px 2px;
-    background: var(--red);
-  }
-
-  .mobile-bottom-nav-link svg {
-    transition: var(--ui);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .mobile-bottom-nav-link.active {
+    top: -29px;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
     color: #fff;
+    background: radial-gradient(circle at 35% 28%, #ff6a5c 0%, #e63232 42%, #9e1717 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .35), 0 8px 22px -6px rgba(230, 50, 50, .75), 0 0 30px -4px rgba(230, 50, 50, .4);
+    -webkit-touch-callout: none;
+    user-select: none;
+    transition: scale .45s var(--spring), box-shadow var(--dur) var(--ease-out);
   }
-
-  .mobile-bottom-nav-link.active svg {
-    color: var(--red);
-    transform: translateY(-1px) scale(1.08);
-  }
-
-  .mobile-bottom-nav-link.mobile-bottom-nav-add .mobile-nav-add-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-sm);
-    background: rgba(230, 50, 50, 0.14);
-    border: 1px solid rgba(230, 50, 50, 0.35);
-    color: var(--red);
-    transition: var(--ui);
-  }
-
-  .mobile-bottom-nav-link.mobile-bottom-nav-add .mobile-nav-add-icon svg {
-    color: inherit;
-    filter: none;
-    transform: none;
-  }
-
-  .mobile-bottom-nav-link.mobile-bottom-nav-add.active .mobile-nav-add-icon,
-  .mobile-bottom-nav-link.mobile-bottom-nav-add:active .mobile-nav-add-icon {
-    background: var(--red);
-    color: #ffffff;
-    border-color: var(--red);
-    transform: translateY(-1px) scale(1.06);
-  }
-
-  .mobile-bottom-nav-link.mobile-bottom-nav-add.active .mobile-nav-add-icon svg {
-    color: #ffffff;
+  .mbn-fab:active { scale: .9; transition-duration: .06s; }
+  .mbn-fab::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid transparent; transition: border-color var(--dur) var(--ease-out); }
+  .mbn-fab.is-active::after { border-color: rgba(230, 50, 50, .55); }
+  .mbn-fab svg { width: 28px; height: 28px; }
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-bottom-nav-link.just :is(.win, svg, .flame) { animation: none !important; }
+    .mbn-marker { transition: opacity .2s; }
   }
 
   .home-vault-section {
@@ -4872,11 +5011,6 @@ html[data-member] .home-page > .hero-carousel:has(+ .for-guest) { margin-bottom:
     border-right: none !important;
   }
 
-  /* Fix bottom nav seeping content */
-  .mobile-bottom-nav {
-    background: #060606 !important;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.8) !important;
-  }
 
   /* Unified Top Navbar Mobile Overrides */
   .unified-top-navbar {
@@ -5906,7 +6040,7 @@ html[data-member] .home-page > .hero-carousel:has(+ .for-guest) { margin-bottom:
 .edit-bar .btn-secondary, .edit-bar .btn-danger { min-height:var(--btn); }
 .edit-bar .btn-danger { display:inline-flex;align-items:center;gap:8px;padding:0 16px; }
 .edit-bar .btn-danger:disabled { opacity:.4;cursor:not-allowed; }
-@media (max-width:768px) { .edit-bar { bottom:calc(72px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width:768px) { .edit-bar { bottom:var(--dock); } }
 @media (max-width:640px) {
   .edit-bar { flex-wrap:wrap;width:100%;padding:10px; }
   .edit-bar-note { flex:1 1 100%;margin:0 0 2px 4px; }
@@ -6168,7 +6302,7 @@ html { -webkit-tap-highlight-color: transparent; }
        .btn-danger, .btn-outline-danger, .icon-btn, .text-btn, .category-nav-btn):not(:disabled):active { scale: 0.97; }
 :where(.movie-card, .browse-card-link, .recently-viewed-card, .pstat-top-item,
        .home-search-card, .watch-history-item, .stream-card-link,
-       .mobile-bottom-nav-link):active { scale: 0.98; }
+       .mobile-bottom-nav-link):active { scale: 1; }
 
 /* Touch screens keep :hover after a tap, which left cards stuck "lifted". */
 @media (hover: none) {
@@ -6183,7 +6317,12 @@ html { -webkit-tap-highlight-color: transparent; }
 /* `backwards` (not `both`) so nothing lingers after the fade: a held opacity or
    transform would create a stacking context and trap in-page overlays under the navbar. */
 /* A tap answers before the next page exists: the old one drops into the dark. */
-.is-leaving main > * { opacity: .5; transition: opacity .12s linear; }
+/* A see-through veil the colour of the background, over the page and under the navbars: it looks
+   the same as fading the page to half, but costs one flat layer instead of redrawing the whole page
+   (and restyling every element, as the old `main > *` rule did). On a slow phone a tap answered
+   ~250ms sooner in all. */
+main::after { content: ""; position: fixed; inset: 56px 0 0; z-index: 900; background: rgba(8, 8, 8, .5); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s linear, visibility 0s .12s; }
+.is-leaving main::after { opacity: 1; visibility: visible; transition: opacity .12s linear; }
 .page-transition { animation: page-in 240ms var(--ease-out) backwards; }
 @keyframes page-in {
   from { opacity: 0; translate: 0 6px; }
@@ -6192,15 +6331,35 @@ html { -webkit-tap-highlight-color: transparent; }
   .page-transition { animation: none; }
 }
 
+/* Stream search that found little: "Did you mean …?" (components/browse/BrowseGrid.tsx). */
+.browse-suggest { margin:0 0 16px;font-size:var(--fs-sm);color:var(--text-dim); }
+.browse-suggest-btn { padding:0;background:none;border:0;color:var(--text);font:inherit;font-weight:600;font-style:italic;text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:3px;cursor:pointer; }
+.browse-suggest-btn:hover { color:#fff; }
+
+/* The letters a search matched, in a list of results (components/ui/Marked.tsx). */
+mark.search-hit { background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* ── Taps and swipes ─────────────────────────────────────────────────────────
+   Controls answer a tap at once: no waiting to see whether it becomes a double-tap zoom. */
+:where(a, button, [role="button"], input, label, select, summary, textarea) { touch-action: manipulation; }
+/* Swiping past the end of a row stops there, instead of bouncing the page or going Back. */
+:where(.cast-row, .recently-viewed-row, .category-scroll-track, .watch-history-row, .watch-next-row,
+       .pstat-top-row, .genre-dial-track, .home-genres, .qr-chips, .watch-seasons, .grave-track) { overscroll-behavior-x: contain; }
+/* On a phone, a flicked row comes to rest on a card's edge, lined up with the page. */
+@media (max-width: 768px) {
+  :where(.cast-row, .recently-viewed-row) { scroll-snap-type: x proximity; scroll-padding-inline: var(--page-gutter); }
+  :where(.cast-row, .recently-viewed-row) > * { scroll-snap-align: start; }
+}
+
 /* Everything you can press sinks the moment you press it, and springs back. */
 :is(.btn-primary, .btn-secondary, .icon-btn, .chip, .navbar-link, .browse-segment):active:not(:disabled) { scale: .95; transition-duration: .05s; }
 :is(.movie-card, .tape, .grave-stone, .browse-card-link, .watchlist-card-poster-link, .pstat-top-item):active { scale: .97; transition-duration: .05s; }
 :is(.grave, .browse-card-link, .watchlist-card-poster-link, .pstat-top-item) { transition: scale var(--dur-slow) var(--spring); }
-.mobile-bottom-nav-link :is(svg, .mobile-nav-add-icon) { transition: scale var(--dur-slow) var(--spring); }
-.mobile-bottom-nav-link:active :is(svg, .mobile-nav-add-icon) { scale: .8; transition-duration: .05s; }
+.mbn-icon { transition: scale var(--dur-slow) var(--spring); }
+.mobile-bottom-nav-link:active .mbn-icon { scale: .8; transition-duration: .05s; }
 @media (prefers-reduced-motion: reduce) {
   :is(.btn-primary, .btn-secondary, .icon-btn, .chip, .navbar-link, .browse-segment, .movie-card, .tape, .grave-stone, .browse-card-link, .watchlist-card-poster-link, .pstat-top-item):active { scale: none; }
-  .mobile-bottom-nav-link:active :is(svg, .mobile-nav-add-icon) { scale: none; }
+  .mobile-bottom-nav-link:active .mbn-icon { scale: none; }
 }
 
 /* ── Atmosphere ───────────────────────────────────────────────────────────── */
@@ -6836,7 +6995,7 @@ html { scrollbar-color: #2a2a2a transparent; scrollbar-width: thin; }
 .tonight-bar p span { margin-right:6px;font-family:var(--font-serif);font-style:italic;font-weight:400;font-size:var(--fs-lg);color:#f0b566; }
 .tonight-bar .btn-primary { width:auto;min-height:var(--btn);padding:0 18px; }
 .tonight-bar .btn-secondary { min-height:var(--btn); }
-@media (max-width:768px) { .tonight-bar { bottom:calc(72px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width:768px) { .tonight-bar { bottom:var(--dock); } }
 @media (max-width:640px) { .tonight-bar { width:100%;gap:8px;padding-left:14px; } .tonight-bar p { flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal;font-size:var(--fs-md);line-height:1.25; } .tonight-bar p span { display:block;font-size:var(--fs-md);line-height:1.1; } .tonight-bar .btn-primary { padding:0 14px; } .tonight-bar .btn-secondary { padding-inline:14px; } }
 @media (prefers-reduced-motion:reduce) { .candle-flame,html:not(.is-scrolling) .watchlist-card:hover .candle-flame,.tonight-bar { animation:none; } .candle-smoke { display:none; } .watchlist-card * { transition-delay:0s !important; } }
 
@@ -7074,3 +7233,84 @@ html { scrollbar-color: #2a2a2a transparent; scrollbar-width: thin; }
   .qr-card, .qr-verdicts, .qr-note { animation:none; }
   .qr-fill, .qr-knob, .qr-progress::after { transition:none; }
 }
+
+/* ── Year recap ─────────────────────────────────────────────────────────────
+   app/recap + components/recap/RecapStories.tsx: one idea per card, tap or swipe through. */
+.recap-page { padding-top: 24px; padding-bottom: 32px; }
+.recap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.recap-card {
+  --glow: #e63232;
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 440px;
+  height: min(760px, calc(100svh - 56px - 120px)); min-height: 480px; overflow: hidden;
+  border: 1px solid var(--border-mid); border-radius: 20px; background: var(--surface);
+  background-image: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--glow) 34%, transparent) 0%, transparent 70%),
+                    radial-gradient(90% 50% at 50% 110%, color-mix(in srgb, var(--glow) 18%, transparent) 0%, transparent 70%);
+  transition: background-color .4s var(--ease-out);
+  cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: pan-y;
+}
+.recap-progress { display: flex; gap: 4px; padding: 14px 16px 0; }
+.recap-progress span { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); transition: background var(--dur) var(--ease-out); }
+.recap-progress span.is-done { background: var(--text); }
+.recap-slide { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 24px 28px 56px; animation: recap-in .45s var(--ease-out); }
+/* Centred while it fits; when a card holds more than the screen, it scrolls from its first line
+   (justify-content: center would push that line out of reach above the top). */
+.recap-slide > :first-child { margin-top: auto; }
+.recap-slide > :last-child { margin-bottom: auto; }
+@keyframes recap-in { from { opacity: 0; transform: translateY(14px); } }
+.recap-kicker { margin: 0 0 6px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+.recap-huge { margin: 0; font-family: var(--font-display); font-size: clamp(96px, 30vw, 148px); line-height: .85; letter-spacing: 1px; color: var(--text); font-variant-numeric: tabular-nums; }
+.recap-big { margin: 0; font-family: var(--font-display); font-size: clamp(52px, 14vw, 76px); line-height: .92; letter-spacing: 1px; color: var(--text); overflow-wrap: anywhere; }
+.recap-accent { margin: 0 0 10px; font-family: var(--font-serif); font-style: italic; font-size: clamp(30px, 8vw, 40px); line-height: 1.1; color: var(--red); }
+.recap-title { margin: 8px 0 0; font-family: var(--font-display); font-size: var(--fs-title); line-height: 1; letter-spacing: .5px; color: var(--text); }
+.recap-line { margin: 6px 0 0; max-width: 32ch; font-size: var(--fs-md); line-height: 1.5; color: var(--text-dim); }
+.recap-line strong { color: var(--text); font-weight: 600; }
+.recap-line .recap-score { font-family: var(--font-display); font-size: 40px; font-weight: 400; line-height: 1; color: var(--red); }
+.recap-poster { position: relative; display: block; width: 170px; aspect-ratio: 2 / 3; margin: 4px 0 6px; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--border-strong); box-shadow: 0 18px 50px color-mix(in srgb, var(--glow) 35%, transparent); }
+.recap-poster img { object-fit: cover; }
+.recap-stack { display: flex; gap: 2px; width: 100%; height: 10px; margin: 8px 0 4px; border-radius: 5px; overflow: hidden; }
+.recap-stack span { display: block; min-width: 4px; }
+.recap-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text-dim); }
+.recap-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.recap-legend li > span { width: 8px; height: 8px; border-radius: 50%; }
+.recap-legend strong { color: var(--text); font-weight: 600; }
+.recap-top { width: 100%; margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.recap-top li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--border); }
+.recap-top-n { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--red); }
+.recap-top-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); text-decoration: none; }
+.recap-top-score { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .recap-top-title:hover { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; } }
+.recap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.recap-actions .btn-primary, .recap-actions .btn-secondary { width: auto; }
+.recap-actions .recap-restart { width: var(--btn); padding: 0; justify-content: center; }
+.recap-nav { position: absolute; bottom: 14px; display: inline-flex; align-items: center; justify-content: center; width: var(--btn); height: var(--btn); border: 1px solid var(--border-mid); border-radius: 50%; background: rgba(15,15,15,.6); color: var(--text-dim); cursor: pointer; backdrop-filter: blur(12px); transition: opacity var(--dur-fast), color var(--dur-fast); }
+.recap-nav.is-prev { left: 14px; }
+.recap-nav.is-next { right: 14px; }
+.recap-nav:disabled { opacity: 0; pointer-events: none; }
+@media (hover: hover) { .recap-nav:hover { color: var(--text); border-color: var(--border-strong); } }
+.recap-years { display: flex; gap: 6px; }
+.recap-year { display: inline-flex; align-items: center; min-height: var(--btn-sm); padding: 0 14px; border: 1px solid var(--border-mid); border-radius: 999px; font-size: var(--fs-sm); color: var(--text-dim); text-decoration: none; }
+.recap-year.is-active { border-color: var(--red); color: var(--text); background: var(--red-dim); }
+@media (max-width: 640px) {
+  .recap-page { padding-top: 12px; padding-bottom: 12px; }
+  .recap-card { height: calc(100svh - 56px - 92px - env(safe-area-inset-bottom, 0px) - 70px); border-radius: 16px; }
+  .recap-slide { padding: 20px 22px 60px; }
+}
+/* A phone held sideways: the card fills the height under the navbar, wider, with smaller type. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .recap-page { padding-top: 8px; padding-bottom: 8px; }
+  .recap-card { max-width: 720px; height: calc(100svh - 56px - 16px); min-height: 0; }
+  .recap-progress { padding-top: 10px; }
+  .recap-slide { padding: 12px 72px 16px; gap: 2px; }
+  .recap-huge { font-size: clamp(56px, 22svh, 96px); }
+  .recap-big { font-size: clamp(36px, 13svh, 56px); }
+  .recap-accent { font-size: 26px; margin-bottom: 4px; }
+  .recap-poster { width: 90px; }
+  .recap-top li { min-height: 34px; }
+  .recap-nav { top: 50%; bottom: auto; translate: 0 -50%; }
+  .recap-years { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .recap-slide { animation: none; } .recap-card { transition: none; } }
+/* The way in, on the year card (profile and taste pages). */
+.pstat-year-recap { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: var(--fs-sm); font-weight: 500; color: var(--text); text-decoration: none; }
+.pstat-year-recap svg { color: var(--red); transition: transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .pstat-year-recap:hover svg { transform: translateX(3px); } }

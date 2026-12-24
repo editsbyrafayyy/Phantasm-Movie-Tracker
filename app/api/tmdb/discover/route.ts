@@ -24,6 +24,9 @@ const ALLOWED_MOOD_PARAMS = [
   'without_genres',
 ] as const;
 
+// The orders a genre row may ask for.
+const ROW_SORTS = new Set(['popularity.desc', 'vote_count.desc', 'vote_average.desc']);
+
 // ── Genre restriction helpers (restricted users / guests) ──────────────────
 const GENRE_LIST_RE = /^\d{1,6}(?:[,|]\d{1,6}){0,19}$/;
 // An AND-list (comma) must include at least one of these
@@ -146,17 +149,22 @@ export async function GET(req: NextRequest) {
       }
     }
   } else {
-    // Default (non-mood) discover
-    tmdbUrl.searchParams.set('sort_by', 'popularity.desc');
+    // Default (non-mood) discover: a genre row may ask for its own order, a vote floor and a cut-off date.
+    const sort = searchParams.get('sort_by');
+    tmdbUrl.searchParams.set('sort_by', sort && ROW_SORTS.has(sort) ? sort : 'popularity.desc');
+    const minVotes = parseInt(searchParams.get('vote_count.gte') || '', 10);
+    if (minVotes > 0) tmdbUrl.searchParams.set('vote_count.gte', String(Math.min(minVotes, 5000)));
     // Forward optional keyword filters
     if (incomingKeywords) tmdbUrl.searchParams.set('with_keywords', incomingKeywords);
     if (incomingWithoutKeywords) tmdbUrl.searchParams.set('without_keywords', incomingWithoutKeywords);
-    // Exclude unreleased future media
+    // Exclude unreleased future media (and anything after the row's cut-off)
     const today = new Date().toISOString().split('T')[0];
+    const before = searchParams.get('released_before');
+    const until = before && /^\d{4}-\d{2}-\d{2}$/.test(before) && before < today ? before : today;
     if (type === 'tv') {
-      tmdbUrl.searchParams.set('first_air_date.lte', today);
+      tmdbUrl.searchParams.set('first_air_date.lte', until);
     } else {
-      tmdbUrl.searchParams.set('primary_release_date.lte', today);
+      tmdbUrl.searchParams.set('primary_release_date.lte', until);
     }
   }
 

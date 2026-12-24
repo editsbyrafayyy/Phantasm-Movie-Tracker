@@ -3,8 +3,9 @@
 import PosterProgress from '@/components/ui/PosterProgress';
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import Image from '@/components/ui/FadeImage';
-import { gridPosterUrl } from '@/components/vault/posterSrc';
+import { gridPosterUrl, tinyPosterStyle } from '@/components/vault/posterSrc';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Check, Film, Flame, GripVertical, Pencil, Play, Search, Trash2 } from 'lucide-react';
 import { Gravestone } from '@/components/ui/HorrorIcons';
 import PageHeader from '@/components/ui/PageHeader';
@@ -12,6 +13,8 @@ import Toast from '@/components/ui/Toast';
 import { useUndoable } from '@/components/ui/useUndoable';
 import { invalidateWatchlistCache } from '@/components/watchlist/WatchlistButton';
 import Candle from '@/components/watchlist/Candle';
+import { prepare, score, tier } from '@/lib/search';
+import { useSwipeAway } from '@/components/ui/useSwipeAway';
 
 export interface WatchlistRow {
   id:         string;
@@ -81,6 +84,15 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   /** Tonight's film, and the order the other candles go out in. */
   const [tonight, setTonight] = useState<{ id: string; out: Record<string, number> } | null>(null);
   const gridRef = useRef<HTMLUListElement>(null);
+  // Phones: flick a poster sideways to take it off the list (with Undo).
+  const removeRef = useRef<(ids: Set<string>) => void>(() => {});
+  const router = useRouter();
+  // Phones: swipe a poster left to take it off the list (with Undo), right to watch it.
+  useSwipeAway(gridRef, !editing && !tonight, (id, side) => {
+    if (side === 'left') { removeRef.current(new Set([id])); return; }
+    const item = listItems.find(i => i.id === id);
+    if (item) router.push(`/stream/tmdb/${item.tmdb_id}?type=${item.media_type}&from=/watchlist`);
+  });
   // Edit list: drag to reorder, select to remove several at once.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const undoable = useUndoable();
@@ -203,9 +215,11 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
   }
 
   /** Off the list at once, with Undo; the server hears about it five seconds later. */
-  function removeSelected() {
+  function removeSelected() { removeItems(selected); }
+
+  function removeItems(which: Set<string>) {
     const before = listItems;
-    const doomed = before.filter(i => selected.has(i.id));
+    const doomed = before.filter(i => which.has(i.id));
     if (!doomed.length) return;
     const ids = new Set(doomed.map(i => i.id));
     setListItems(prev => prev.filter(i => !ids.has(i.id)));
@@ -234,12 +248,19 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
     );
   }
 
+  useEffect(() => { removeRef.current = removeItems; });
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    let result = listItems.filter(i =>
-      (!q || i.title.toLowerCase().includes(q)) &&
-      (mediaFilter === 'all' || i.media_type === mediaFilter),
-    );
+    const q = prepare(search.trim());
+    const searching = q.words.length > 0;
+    const matchTier = new Map<string, number>();
+    let result = listItems.filter(i => {
+      if (mediaFilter !== 'all' && i.media_type !== mediaFilter) return false;
+      if (!searching) return true;
+      const s = score(q, [{ text: i.title }]);
+      if (s) matchTier.set(i.id, tier(s));
+      return s > 0;
+    });
 
     switch (sort) {
       case 'recent': result = [...result].sort((a, b) => new Date(b.added_at).getTime() - new Date(a.added_at).getTime()); break;
@@ -248,6 +269,8 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
       case 'type':   result = [...result].sort((a, b) => a.media_type.localeCompare(b.media_type)); break;
       default: break;
     }
+    // Searching: the title you typed comes first; similar matches keep the chosen order.
+    if (searching) result = [...result].sort((a, b) => (matchTier.get(b.id) ?? 0) - (matchTier.get(a.id) ?? 0));
     return result;
   }, [listItems, search, sort, mediaFilter]);
 
@@ -382,7 +405,7 @@ export default function WatchlistClient({ items, loadError = false }: WatchlistC
             const picked = selected.has(item.id);
             const poster = (
               <>
-                  <div className="watchlist-card-poster">
+                  <div className="watchlist-card-poster" style={tinyPosterStyle(item.poster_url)}>
                     {item.poster_url ? (
                       <Image
                         src={gridPosterUrl(item.poster_url)!}

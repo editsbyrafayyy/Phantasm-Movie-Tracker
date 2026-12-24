@@ -11,6 +11,7 @@ import VaultJumps, { groupId, type JumpTarget } from './VaultJumps';
 import { groupFilms, parseVaultQuery, vaultQuery, type VaultView } from './vaultQuery';
 import { VIEW_COOKIE } from './viewCookie';
 import VaultFilters, { applyVaultFilters, DEFAULT_FILTERS, type VaultFilterState } from './VaultFilters';
+import { useGridPinch } from './useGridPinch';
 import SubgenreDistributionBar from './SubgenreDistributionBar';
 import Toast from '@/components/ui/Toast';
 import { DialInspectorProvider } from '@/components/dial/DialInspector';
@@ -105,6 +106,9 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // Phones: pinch the grid for 2, 3 or 4 posters to a row.
+  const gridArea = useRef<HTMLDivElement>(null);
+  const pinch = useGridPinch(gridArea);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'loading' } | null>(null);
 
   const deferredFilters = useDeferredValue(filters);
@@ -297,6 +301,9 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
         <DialInspectorProvider>
           {/* Note where we are as a film is opened, so Back can return here. */}
           <div
+            ref={gridArea}
+            className="vault-grid-area"
+            data-cols={pinch.cols ?? undefined}
             onClickCapture={e => {
               if (!(e.target as Element).closest('a[href^="/vault/"]')) return;
               if (query !== written) writeUrl(query);
@@ -341,6 +348,7 @@ export default function MovieGrid({ entries, savedView, of, visitor = false }: M
             ))}
           </div>
           {hasMore && <div ref={sentinelRef} className="vault-grid-sentinel" aria-hidden="true" />}
+          {pinch.hint && <p className="grid-cols-hint" role="status">{pinch.hint} to a row</p>}
         </DialInspectorProvider>
       )}
 

@@ -5,6 +5,7 @@ import { Copy, Gauge, Layers, Link2, Pencil, Pin, Plus, Share2, Trash2 } from 'l
 import ResumeLink from '@/components/ui/ResumeLink';
 import MoreMenu, { type MoreMenuItem } from '@/components/ui/MoreMenu';
 import type { Entry } from '@/lib/types';
+import TrailerButton from '@/components/ui/TrailerButton';
 
 interface DetailActionsProps {
   entry:             Entry;
@@ -78,6 +79,9 @@ export default function DetailActions({
             : <><Gauge size={16} aria-hidden="true" />Score it</>}
         </Link>
       )}
+
+      {/* Appears once a trailer is found. The lookup is members-only (proxy.ts): guests don't ask. */}
+      <TrailerButton title={title} tmdbId={canStream ? movie.tmdb_id : null} type={movie.media_type === 'tv' ? 'tv' : 'movie'} />
 
       {!canStream && (
         <button type="button" onClick={onShare} className="btn-secondary">

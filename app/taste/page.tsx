@@ -53,7 +53,7 @@ export default async function TastePage() {
                 </div>
               ))}
             </dl>
-            <VerdictBar verdicts={stats.verdicts} />
+            <VerdictBar verdicts={stats.verdicts} of="owner" />
           </section>
 
           <EvidenceBoard exhibits={exhibits} />
@@ -65,17 +65,17 @@ export default async function TastePage() {
               {/* Two balanced columns: each card is as tall as it needs, with no gaps beside short ones. */}
               <div className="stat-columns">
                 <HotTakes above={stats.hotTakes.above} below={stats.hotTakes.below} voice="me" />
-                <SubgenreCard data={stats.subgenres} />
+                <SubgenreCard data={stats.subgenres} of="owner" />
                 <CategoryCard data={stats.categories} voice="me" />
-                <DirectorsCard data={stats.directors} voice="me" />
-                <DecadesCard data={stats.decades} />
+                <DirectorsCard data={stats.directors} voice="me" of="owner" />
+                <DecadesCard data={stats.decades} of="owner" />
                 <HabitsCard pace={stats.pace} runtime={stats.runtime} />
                 <section className="stat-card" aria-labelledby="taste-scoring">
                   <h3 id="taste-scoring" className="stat-card-label">How I score</h3>
                   <ScoreGuide />
                 </section>
               </div>
-              {stats.year && <YearCard data={stats.year} />}
+              {stats.year && <YearCard data={stats.year} recapHref={`/recap?year=${stats.year.year}&of=owner`} />}
               <CalendarHeatmap year={new Date().getFullYear()} dates={entries.map(e => e.created_at)} />
             </div>
           </section>

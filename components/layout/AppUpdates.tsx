@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { RefreshCw, X } from 'lucide-react';
+import { useAuth } from '@/components/layout/AuthProvider';
 
 const CHECK_EVERY_MS = 15 * 60 * 1000;
 
@@ -14,13 +16,25 @@ async function liveVersion(): Promise<string | null> {
   }
 }
 
+const PAGES_FOR_KEY = 'offline_pages_for';
+const isVaultPage = (path: string) => path === '/vault' || (/^\/vault\/[\w-]+$/.test(path) && path !== '/vault/rate');
+
+/** Tell the service worker something, once it's running (never, in development). */
+function tellWorker(message: { type: string; url?: string }) {
+  navigator.serviceWorker?.ready.then(reg => reg.active?.postMessage(message)).catch(() => {});
+}
+
 /**
- * Two quiet background jobs for the whole site:
- *  - registers the service worker, which only shows an offline page when there's no connection;
+ * Quiet background jobs for the whole site:
+ *  - registers the service worker (public/sw.js): an offline page, and your Vault without signal;
+ *  - in the installed app, asks it to keep each Vault page you open, and to forget them all
+ *    when a different person signs in or you sign out;
  *  - notices when a newer version has been deployed and offers a reload.
  */
 export default function AppUpdates() {
   const [ready, setReady] = useState(false);
+  const pathname = usePathname();
+  const { user, loading } = useAuth();
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
@@ -29,6 +43,25 @@ export default function AppUpdates() {
     else window.addEventListener('load', register, { once: true });
     return () => window.removeEventListener('load', register);
   }, []);
+
+  // Kept pages belong to whoever was signed in when they were kept.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || loading || !('serviceWorker' in navigator)) return;
+    const now = user?.id ?? 'guest';
+    try {
+      const before = localStorage.getItem(PAGES_FOR_KEY);
+      if (before && before !== now) tellWorker({ type: 'forget-pages' });
+      localStorage.setItem(PAGES_FOR_KEY, now);
+    } catch { /* storage blocked */ }
+  }, [user?.id, loading]);
+
+  // In the installed app, a Vault page opened without a full page load is kept for offline too.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || loading || !isVaultPage(pathname) || !('serviceWorker' in navigator)) return;
+    if (!window.matchMedia('(display-mode: standalone)').matches && !(navigator as { standalone?: boolean }).standalone) return;
+    const t = setTimeout(() => tellWorker({ type: 'keep-page', url: pathname }), 3000);
+    return () => clearTimeout(t);
+  }, [pathname, loading]);
 
   useEffect(() => {
     let baseline: string | null | undefined;

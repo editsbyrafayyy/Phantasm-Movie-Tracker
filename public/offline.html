@@ -15,7 +15,9 @@
   h1 em { display: block; font: italic 400 34px/1.2 'Playfair Display', Georgia, serif; text-transform: none; letter-spacing: 0; color: #e63232; }
   p { margin: 0 0 24px; font-size: 14px; color: #a0a0a0; }
   button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 10px; background: #e63232; color: #fff; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
-  button:focus-visible { outline: 2px solid rgba(230, 50, 50, 0.6); outline-offset: 3px; }
+  button:focus-visible, a:focus-visible { outline: 2px solid rgba(230, 50, 50, 0.6); outline-offset: 3px; }
+  .vault { display: none; margin-top: 16px; font-size: 14px; font-weight: 500; color: #f2f2f2; text-underline-offset: 4px; text-decoration-color: #e63232; }
+  .vault.is-kept { display: inline-block; }
 </style>
 </head>
 <body>
@@ -24,7 +26,13 @@
   <h1>No signal <em>the line went dead</em></h1>
   <p>Phantasm needs a connection. This page reloads itself as soon as you&rsquo;re back online.</p>
   <button type="button" onclick="location.reload()">Try again</button>
+  <br><a class="vault" href="/vault">Your Vault still opens</a>
 </main>
-<script>window.addEventListener('online', function () { location.reload(); });</script>
+<script>
+  window.addEventListener('online', function () { location.reload(); });
+  // The Vault is kept for offline once you've opened it (public/sw.js): offer it if it's there.
+  if (window.caches) caches.open('phantasm-pages-v1').then(function (c) { return c.match(location.origin + '/vault'); })
+    .then(function (hit) { if (hit) document.querySelector('.vault').classList.add('is-kept'); }).catch(function () {});
+</script>
 </body>
 </html>

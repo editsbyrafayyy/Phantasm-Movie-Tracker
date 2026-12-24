@@ -6,10 +6,15 @@ interface Shortcut {
   keys: string[];
   description: string;
   membersOnly?: boolean;
+  /** Only the site owner can do it (the search panel's films are theirs). */
+  ownerOnly?: boolean;
 }
 
 export const SHORTCUTS: Shortcut[] = [
   { keys: ['Ctrl', 'K'], description: 'Search films and pages' },
+  { keys: ['/'],         description: 'Search' },
+  { keys: ['Ctrl', '↵'], description: 'In search: watch the film', membersOnly: true },
+  { keys: ['Shift', '↵'], description: 'In search: edit its score', ownerOnly: true },
   { keys: ['R'],         description: 'Film roulette' },
   { keys: ['G', 'H'],    description: 'Go to Home' },
   { keys: ['G', 'V'],    description: 'Go to Vault' },
@@ -19,8 +24,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ['Esc'],       description: 'Close dialog' },
 ];
 
-export default function KeyboardShortcutsModal({ onClose, signedIn }: { onClose: () => void; signedIn: boolean }) {
-  const visible = SHORTCUTS.filter(s => signedIn || !s.membersOnly);
+export default function KeyboardShortcutsModal({ onClose, signedIn, owner = false }: { onClose: () => void; signedIn: boolean; owner?: boolean }) {
+  const visible = SHORTCUTS.filter(s => (signedIn || !s.membersOnly) && (owner || !s.ownerOnly));
   return (
     <Modal onClose={onClose} title="Keyboard shortcuts" size="sm">
       <dl className="shortcuts-list">

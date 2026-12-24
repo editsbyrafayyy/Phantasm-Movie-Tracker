@@ -111,6 +111,15 @@ export default function BrowseGrid({ canSave = false, isUnrestricted = false }: 
         />
         <MoodPanel id={moodPanelId} open={moodOpen} onClose={closeMood} />
 
+        {trimmedSearch && feed.suggestion && (
+          <p className="browse-suggest" role="status">
+            Did you mean{' '}
+            <button type="button" className="browse-suggest-btn" onClick={() => feed.setSearchQuery(feed.suggestion!)}>
+              {feed.suggestion}
+            </button>?
+          </p>
+        )}
+
         <div className="browse-results-wrap">
           <Static channel={`${feed.mediaType}|${feed.genre ?? ''}`} busy={feed.swapping || feed.initialLoading} quiet={!!trimmedSearch} />
           <BrowseResults

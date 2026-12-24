@@ -202,6 +202,7 @@ function AddMovieFormInner({ initialTitle, initialRef }: { initialTitle: string;
         onTitleChange={handleTitleChange}
         onOmdbSelect={handleOmdbSelect}
         onClearMatch={() => { setMatchedTitle(''); setField('omdbId', ''); }}
+        inVault={hit => vaultTitles.some(e => e.ref.includes(hit.imdbID) || (e.title === hit.title.toLowerCase().trim() && !hit.imdbID.startsWith('tt')))}
         dialAside
         titleExtra={duplicate && (
           <div className="form-notice" role="status">

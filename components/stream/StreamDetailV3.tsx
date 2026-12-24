@@ -17,6 +17,8 @@ import { cameFrom } from '@/lib/flight';
 import HeroPoster from '@/components/vault/detail/HeroPoster';
 import { fullPosterUrl, gridPosterUrl } from '@/components/vault/posterSrc';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
+import TrailerButton from '@/components/ui/TrailerButton';
+import { pickTrailer } from '@/lib/trailer';
 
 const BLUR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88f8fAAXBAvwf/q4+AAAAAElRU5ErkJggg==';
 
@@ -112,6 +114,8 @@ export default function StreamDetailV3({
       : null;
 
   const title    = movie.title || movie.name || 'Unknown';
+  // Null (not undefined) when TMDB has none, so the button doesn't go looking again.
+  const trailerKey = pickTrailer(movie.videos?.results);
   const released = movie.release_date || movie.first_air_date || '';
   const year     = released.slice(0, 4);
   const runtime  = movie.runtime;
@@ -306,6 +310,7 @@ export default function StreamDetailV3({
                   />
                 </>
               )}
+              <TrailerButton title={title} trailerKey={trailerKey} />
               <button
                 type="button"
                 className="btn-secondary watch-icon-action"

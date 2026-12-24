@@ -2,11 +2,12 @@ import type { ProfileStats } from '@/lib/profileStats';
 import BarList from './BarList';
 import DialFull from '@/components/dial/DialFull';
 import { DIAL_FIELDS } from '@/lib/dial';
+import { decadeLink, subgenreLink, vaultLink } from './vaultLink';
 
 const fmtAvg = (n: number | null) => (n === null ? null : n.toFixed(1));
 
 /** Subgenres: how much you watch each, and how well each scores with you. */
-export function SubgenreCard({ data }: { data: ProfileStats['subgenres'] }) {
+export function SubgenreCard({ data, of }: { data: ProfileStats['subgenres']; of?: string }) {
   if (!data.length) return null;
   const top = data.slice(0, 8);
   const max = top[0].count;
@@ -15,7 +16,7 @@ export function SubgenreCard({ data }: { data: ProfileStats['subgenres'] }) {
       <h3 id="pstat-subgenres" className="stat-card-label">Subgenres</h3>
       <BarList
         noteLabel="Avg"
-        rows={top.map(s => ({ name: s.name, pct: (s.count / max) * 100, value: s.count, note: fmtAvg(s.avg) }))}
+        rows={top.map(s => ({ name: s.name, pct: (s.count / max) * 100, value: s.count, note: fmtAvg(s.avg), href: subgenreLink(s.name, of) }))}
       />
       {data.length > top.length && (
         <p className="pstat-foot">+ {data.length - top.length} more subgenres</p>
@@ -45,7 +46,7 @@ export function CategoryCard({ data, voice = 'you' }: { data: ProfileStats['cate
   );
 }
 
-export function DirectorsCard({ data, voice = 'you' }: { data: ProfileStats['directors']; voice?: 'you' | 'me' }) {
+export function DirectorsCard({ data, voice = 'you', of }: { data: ProfileStats['directors']; voice?: 'you' | 'me'; of?: string }) {
   if (!data.length) return null;
   const max = data[0].count;
   return (
@@ -53,13 +54,13 @@ export function DirectorsCard({ data, voice = 'you' }: { data: ProfileStats['dir
       <h3 id="pstat-directors" className="stat-card-label">{voice === 'me' ? 'Directors I keep going back to' : 'Directors you keep going back to'}</h3>
       <BarList
         noteLabel="Avg"
-        rows={data.map(d => ({ name: d.name, pct: (d.count / max) * 100, value: d.count, note: fmtAvg(d.avg) }))}
+        rows={data.map(d => ({ name: d.name, pct: (d.count / max) * 100, value: d.count, note: fmtAvg(d.avg), href: vaultLink({ q: d.name }, of) }))}
       />
     </section>
   );
 }
 
-export function DecadesCard({ data }: { data: ProfileStats['decades'] }) {
+export function DecadesCard({ data, of }: { data: ProfileStats['decades']; of?: string }) {
   if (data.length < 2) return null;
   const max = Math.max(...data.map(d => d.count));
   return (
@@ -67,7 +68,7 @@ export function DecadesCard({ data }: { data: ProfileStats['decades'] }) {
       <h3 id="pstat-decades" className="stat-card-label">Eras</h3>
       <BarList
         noteLabel="Avg"
-        rows={data.map(d => ({ name: d.label, pct: (d.count / max) * 100, value: d.count, note: fmtAvg(d.avg) }))}
+        rows={data.map(d => ({ name: d.label, pct: (d.count / max) * 100, value: d.count, note: fmtAvg(d.avg), href: decadeLink(d.label, of) }))}
       />
     </section>
   );

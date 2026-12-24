@@ -4,10 +4,11 @@ import PosterProgress from '@/components/ui/PosterProgress';
 import { memo, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Image from '@/components/ui/FadeImage';
+import { tinyPosterStyle } from '@/components/vault/posterSrc';
 import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
 import { Check, Film } from 'lucide-react';
-import { SUBGENRE_HEX } from '@/lib/config';
+import { SCORE_FIELDS, SUBGENRE_HEX } from '@/lib/config';
 import type { VaultGridEntry } from '@/lib/types';
 import { useAuth } from '@/components/layout/AuthProvider';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
@@ -88,7 +89,7 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
   ].filter(Boolean).join(', ');
 
   const poster = (
-    <div className="movie-card-poster">
+    <div className="movie-card-poster" style={tinyPosterStyle(imgSrc)}>
       {imgSrc ? (
         <Image
           src={imgSrc}
@@ -143,6 +144,22 @@ function MovieCard({ entry, index, priority = false, selectMode = false, selecte
 
       {fresh && !selectMode && <span className="movie-card-new">New</span>}
       <PosterProgress ids={[movie.tmdb_id]} />
+      {/* Mouse only: rest on a poster and it reminds you what the film was, and how it scored. */}
+      {!selectMode && (movie.plot_line || entry.scores) && (
+        <span className="movie-card-preview" aria-hidden="true">
+          {movie.plot_line && <span className="movie-card-preview-plot">{movie.plot_line}</span>}
+          {entry.scores && (
+            <span className="movie-card-preview-bars">
+              {SCORE_FIELDS.map((f, i) => (
+                <span key={f.key} className="movie-card-preview-bar" title={f.label}>
+                  <span style={{ '--fill': Math.max(0, Math.min(1, (entry.scores![i] ?? 0) / f.max)) } as React.CSSProperties} />
+                  <em>{f.label.slice(0, 3)}</em>
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+      )}
     </div>
   );
 

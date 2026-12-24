@@ -4,6 +4,7 @@ import { HELD_EVENT } from './HoldHint';
 import PosterProgress from '@/components/ui/PosterProgress';
 import { useEffect, useRef, useState } from 'react';
 import Image from '@/components/ui/FadeImage';
+import { tinyPosterStyle } from '@/components/vault/posterSrc';
 import IntentLink from '@/components/ui/IntentLink';
 import { Plus } from 'lucide-react';
 import WatchlistButton from '@/components/watchlist/WatchlistButton';
@@ -72,7 +73,7 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
         href={`/stream/tmdb/${movie.id}?type=${mediaType}&from=${encodeURIComponent(from)}`}
         className="browse-card-link"
       >
-        <div className="browse-card-poster">
+        <div className="browse-card-poster" style={tinyPosterStyle(poster)}>
           {poster ? (
             <Image
               src={poster}
@@ -87,6 +88,13 @@ export default function BrowseCard({ movie, mediaType, from, canSave }: BrowseCa
             <div className="browse-card-fallback" aria-hidden="true">{title.charAt(0).toUpperCase()}</div>
           )}
           <PosterProgress ids={[movie.id]} />
+          {/* Mouse only: rest on a poster and it tells you what the film is. */}
+          {movie.overview && (
+            <div className="browse-card-preview" aria-hidden="true">
+              {movie.vote_average > 0 && <span className="browse-card-preview-score">★ {movie.vote_average.toFixed(1)}</span>}
+              <p className="browse-card-preview-plot">{movie.overview}</p>
+            </div>
+          )}
         </div>
         <p className="browse-card-title">{title}</p>
         <p className="browse-card-meta">

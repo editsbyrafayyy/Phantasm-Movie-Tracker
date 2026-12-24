@@ -59,75 +59,103 @@ export interface GenreFilterConfig {
   genres?: string;
   keywords?: string;
   withoutGenres?: string;
+  /** Leave out films too few people have rated: they're how off-topic titles crept in. */
+  minVotes?: number;
+  /** TMDB order; popularity when not given. */
+  sort?: 'popularity.desc' | 'vote_count.desc' | 'vote_average.desc';
+  /** Only films released on or before this date (YYYY-MM-DD). */
+  releasedBefore?: string;
 }
 
+// Every horror row requires Horror (27), and its keywords are TMDB's own, looked up by name
+// (`npm run check:genres` prints each keyword's name and the films a row brings up).
+// Keywords are OR-ed: a film needs any one of them.
 export const GENRE_FILTER_MAP: Record<string, GenreFilterConfig> = {
   'Slasher': {
     genres: '27',
-    keywords: '10339|12339|209714|9748|2626',
+    keywords: '12339|305666|302068|10714',            // slasher, masked killer, final girl, serial killer
+    minVotes: 50,
   },
   'Psychological': {
-    genres: '27|53|9648',
-    keywords: '10890|15001|9714|12554|214488|10787',
+    genres: '27',
+    keywords: '295907|12565|3298|41329|6255|267689',  // psychological horror / thriller, hallucination, mental illness, insanity, gaslighting
+    minVotes: 50,
   },
   'Supernatural & Ghosts': {
     genres: '27',
-    keywords: '5480|18035|10283|12552|156212|303334',
+    keywords: '162846|10224|256183|3350|163186|198331', // ghost, haunting, supernatural horror, poltergeist, séance, vengeful spirit
+    minVotes: 50,
   },
   'Occult & Demonic': {
     genres: '27',
-    keywords: '6158|2618|18035|303334|1523|10123|12552',
+    keywords: '156174|9712|161261|2626|15001|3099|40931|6158|4720', // occult, possession, demonic possession, exorcism, demon, satanism, witchcraft, cult, ritual
+    minVotes: 50,
   },
   'Folk Horror': {
     genres: '27',
-    keywords: '158718|1599|218579|6158|2618|180495',
+    keywords: '209568|178856|155071|287097|177894|162745', // folk horror, folklore, pagan, pagan cult, witch hunt, ritual sacrifice
+    minVotes: 25,
   },
   'Creature Feature': {
     genres: '27',
-    keywords: '1299|228809|1308|9951|173934|162086|10683',
+    keywords: '158126|1299|11100|33696|3888|15097|161791|12564|12616', // creature feature, monster, giant monster, sea monster, giant spider, shark, kaiju, werewolf, dinosaur
+    minVotes: 50,
   },
   'Zombie': {
     genres: '27',
-    keywords: '12377|186565|10292|4458',
+    keywords: '12377|186565',                         // zombie, zombie apocalypse
+    minVotes: 50,
   },
   'Vampire': {
     genres: '27',
-    keywords: '5613|3133',
+    keywords: '3133',                                 // vampire
+    minVotes: 50,
   },
   'Found Footage': {
     genres: '27',
-    keywords: '14301|209715|180497|180498',
+    keywords: '163053|11800|322394',                  // found footage, mockumentary, horror mockumentary
+    minVotes: 40,
   },
   'Body Horror': {
     genres: '27',
-    keywords: '10654|180489|180491|180492',
+    keywords: '283085|2766|157634|4884|233300',       // body horror, mutation, parasite, infection, genetic mutation
+    minVotes: 40,
   },
   'Gothic Horror': {
     genres: '27',
-    keywords: '4344|180495|10283',
+    keywords: '15032|33505|221882|179433|8250|190821', // gothic horror, gothic, gothic romance, haunted castle, victorian england, family curse
+    minVotes: 25,
   },
   'Survival Horror': {
-    genres: '27|53',
-    keywords: '10683|10629|158713|156212|10787|10084',
+    genres: '27',
+    keywords: '50009|10349|18029|3593|9743|15378|14903', // survival horror, survival, trapped, wilderness, stranded, backwoods, home invasion
+    minVotes: 50,
   },
   'Sci-Fi Horror': {
     genres: '27,878',
-    keywords: '9951|4565|180489|1612',
+    keywords: '9951|1612|4565|10125|320052|220392|215959', // alien, spacecraft, dystopia, mad scientist, space horror, alien parasites, cosmic horror
+    minVotes: 50,
   },
   'Horror Comedy': {
     genres: '27,35',
+    minVotes: 50,
   },
   'Gore & Extreme': {
     genres: '27',
-    keywords: '180493|10654|9748|10714|2306',
+    keywords: '10292|344603|384154|13006|193698|262404|189921', // gore, splatter, splatter horror, torture, torture porn, extreme violence, video nasty
+    minVotes: 50,
   },
   'Haunted House': {
     genres: '27',
-    keywords: '10283|12552|18035',
+    keywords: '3358|230191|179433|3350',              // haunted house, haunted, haunted castle, poltergeist
+    minVotes: 50,
   },
   'Cult Classic': {
-    genres: '27|53',
-    keywords: '4379|9716|209714',
+    genres: '27',
+    keywords: '11034|11532|2804|189921|285961',       // b movie, grindhouse, exploitation, video nasty, low budget
+    minVotes: 80,
+    sort: 'vote_count.desc',
+    releasedBefore: '2005-12-31',
   },
 };
 

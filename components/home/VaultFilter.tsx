@@ -10,6 +10,10 @@ import { VERDICTS } from '@/components/vault/verdict';
 import { SUBGENRE_HEX } from '@/lib/config';
 import CustomSelect from '@/components/ui/CustomSelect';
 import type { HomeCard, HomeSearchHit } from '@/lib/types';
+import { search } from '@/lib/search';
+
+// Answers already fetched this visit: going back to an earlier search is instant.
+const answers = new Map<string, HomeSearchHit[]>();
 
 type Props = {
   entries: HomeCard[];
@@ -39,9 +43,11 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
       if (!term) return;
+      const known = answers.get(term);
+      if (known) { setHits({ term, films: known }); return; }
       fetch(`/api/vault-search?q=${encodeURIComponent(term)}`, { signal: controller.signal })
         .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((films: HomeSearchHit[]) => setHits({ term, films }))
+        .then((films: HomeSearchHit[]) => { answers.set(term, films); setHits({ term, films }); })
         .catch(err => { if (err?.name !== 'AbortError') setHits({ term, films: null }); });
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -55,7 +61,7 @@ export default function VaultFilter({ entries, subgenreOrder, ownerName = 'Rafay
   const searchedEntries = useMemo(() => {
     if (!isSearching) return [];
     const found: (HomeCard & Partial<HomeSearchHit>)[] = (answered && hits?.films)
-      || entries.filter(e => e.title.toLowerCase().includes(q) || e.subgenre?.toLowerCase().includes(q));
+      || search(entries, q, e => [{ text: e.title }, { text: e.subgenre, weight: 0.6 }]);
     return found.filter(e =>
       (recFilter === 'All' || e.recommend === recFilter) && (genreFilter === 'All' || e.subgenre === genreFilter));
   }, [entries, isSearching, q, answered, hits, recFilter, genreFilter]);

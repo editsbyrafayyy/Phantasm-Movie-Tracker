@@ -133,7 +133,7 @@ export default async function ProfilePage() {
         <section className="profile-section" aria-label="Statistics">
             <PageHeader as="section" title="Your" accent="taste" eyebrow="Statistics" className="profile-section-head" />
             <div className="profile-grid">
-              {stats.year && <YearCard data={stats.year} />}
+              {stats.year && <YearCard data={stats.year} recapHref={`/recap?year=${stats.year.year}`} />}
               <TopTenRow films={stats.topRated} series={stats.topSeries} />
               <div className="stat-columns">
                 <SubgenreCard data={stats.subgenres} />

@@ -27,7 +27,7 @@ function isTypingTarget(target: EventTarget | null) {
 /** Global keyboard shortcuts + the command palette and shortcuts help dialogs. */
 export default function GlobalShortcuts() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -58,6 +58,13 @@ export default function GlobalShortcuts() {
 
       // Single-key shortcuts are inert while any dialog is open.
       if (document.querySelector('[role="dialog"]')) return;
+
+      // "/" searches, as it does on most sites.
+      if (e.key === '/') {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
 
       const key = e.key.toLowerCase();
       const now = Date.now();
@@ -98,10 +105,39 @@ export default function GlobalShortcuts() {
     };
   }, [router, user]);
 
+  // Tooltips ([data-tip]) hang below their button, centred. Near an edge of the window that
+  // would cut them off, so as the pointer (or keyboard focus) arrives, check the room they
+  // have and flip them above or slide them in from the edge.
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    const fit = (target: EventTarget | null, from: EventTarget | null) => {
+      const el = (target as Element | null)?.closest?.<HTMLElement>('[data-tip]');
+      if (!el || (from instanceof Node && el.contains(from))) return;
+      const tip = getComputedStyle(el, '::after');
+      const w = (parseFloat(tip.width) || 0) + 4;
+      const h = (parseFloat(tip.height) || 26) + 4;
+      const r = el.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      if (el.dataset.tipAlign !== 'end') {
+        const left = r.left + r.width / 2 - w / 2;
+        if (left < 8) el.dataset.tipX = 'start';
+        else if (left + w > vw - 8) el.dataset.tipX = 'end';
+        else delete el.dataset.tipX;
+      }
+      if (r.bottom + 8 + h > window.innerHeight - 8) el.dataset.tipY = 'above';
+      else delete el.dataset.tipY;
+    };
+    const over = (e: PointerEvent) => fit(e.target, e.relatedTarget);
+    const focus = (e: FocusEvent) => fit(e.target, null);
+    document.addEventListener('pointerover', over, { passive: true });
+    document.addEventListener('focusin', focus);
+    return () => { document.removeEventListener('pointerover', over); document.removeEventListener('focusin', focus); };
+  }, []);
+
   return (
     <>
       {paletteOpen && <CommandPaletteModal onClose={closePalette} onShuffle={shuffle} />}
-      {helpOpen && <KeyboardShortcutsModal onClose={closeHelp} signedIn={!!user} />}
+      {helpOpen && <KeyboardShortcutsModal onClose={closeHelp} signedIn={!!user} owner={profile?.role === 'owner'} />}
     </>
   );
 }

@@ -9,6 +9,8 @@ import { useSyncExternalStore } from 'react';
  */
 export type HistoryEntry = {
   id: string;
+  /** Set by the player page when it knows the title. */
+  title?: string;
   type?: string;
   progress?: number;   // 0–100; for a show, of the episode in `season`/`episode`
   completed?: boolean;

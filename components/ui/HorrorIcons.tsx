@@ -87,3 +87,33 @@ export const SkeletonKey = make('key', <>
   <path d="m15 15 2-2" />
   <path d="m17.5 17.5 2-2" />
 </>);
+
+// ── Filled versions, for the bottom bar's current tab. Lines "carved" into the shape take
+// --icon-carve (the bar's colour), so they read as cut out rather than drawn on. ──
+
+/** Home, current — the house filled, with a window that can light up (`.win`). */
+export const HauntedHouseFilled = make('house-filled', <>
+  <path d="M3 12.5 12 3l9 9.5" />
+  <path d="M16 7.7V4.5h2.25v5.6" fill="currentColor" />
+  <path d="M10 21v-3.5a2 2 0 0 1 4 0V21Z" fill="var(--icon-carve, #080808)" stroke="none" />
+  <circle className="win" cx="12" cy="10.5" r="1.6" fill="var(--icon-carve, #080808)" stroke="none" />
+</>, <path d="M5.5 21V10.2L12 3.6l6.5 6.6V21Z" fill="currentColor" stroke="none" />);
+
+/** Vault, current — the coffin filled, its cross carved in. */
+export const CoffinFilled = make('coffin-filled', <>
+  <path d="M12 7v7" stroke="var(--icon-carve, #080808)" />
+  <path d="M9.5 9.5h5" stroke="var(--icon-carve, #080808)" />
+</>, <path d="M9 2h6l3.5 6.5L15 22H9L5.5 8.5Z" fill="currentColor" />);
+
+/** Stream, current — the eye filled, with its slit pupil. */
+export const WatchingEyeFilled = make('eye-filled', <>
+  <path d="M12 8.6c-.8 1-1.2 2.1-1.2 3.4s.4 2.4 1.2 3.4c.8-1 1.2-2.1 1.2-3.4s-.4-2.4-1.2-3.4Z" fill="var(--icon-carve, #080808)" stroke="none" />
+</>, <path d="M2.5 12C4.6 7.8 8 5.5 12 5.5s7.4 2.3 9.5 6.5c-2.1 4.2-5.5 6.5-9.5 6.5S4.6 16.2 2.5 12Z" fill="currentColor" />);
+
+/** Watch Later, current — the stone filled, a candle burning beside it (`.flame`). */
+export const GravestoneFilled = make('grave-filled', <>
+  <path d="M3.5 20.5h17" />
+  <path d="M12 8v6.5" stroke="var(--icon-carve, #080808)" />
+  <path d="M9.75 10.25h4.5" stroke="var(--icon-carve, #080808)" />
+  <path className="flame" d="M20.6 13.2c.9 1 .9 2.2 0 2.9-.4.3-1.6.3-2 0-.9-.7-.7-1.9.4-3 .1.7.5 1 .8 1 .1-.4.4-.7.8-.9Z" fill="#ffb347" stroke="none" />
+</>, <path d="M6 20V9.5a6 6 0 0 1 12 0V20Z" fill="currentColor" />);

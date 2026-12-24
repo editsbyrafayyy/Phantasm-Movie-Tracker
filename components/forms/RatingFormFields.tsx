@@ -30,6 +30,8 @@ interface RatingFormFieldsProps {
   onTitleChange: (title: string) => void;
   onOmdbSelect:  (hit: OmdbSearchHit) => void;
   onClearMatch:  () => void;
+  /** Marks suggestions already in the vault. */
+  inVault?:      (hit: OmdbSearchHit) => boolean;
   /** Rendered under the title field (e.g. duplicate warning). */
   titleExtra?:    ReactNode;
   /** Rendered under the subgenre select (e.g. your average). */
@@ -56,7 +58,7 @@ export function ScoreDial({ form, disabled, onField, aside = false }: Pick<Ratin
 
 /** The shared field set for the add + edit rating forms. */
 export default function RatingFormFields({
-  form, errors, disabled, onField, onTitleChange, onOmdbSelect, onClearMatch, titleExtra, subgenreExtra, dialAside = false,
+  form, errors, disabled, onField, onTitleChange, onOmdbSelect, onClearMatch, inVault, titleExtra, subgenreExtra, dialAside = false,
 }: RatingFormFieldsProps) {
   return (
     <>
@@ -67,6 +69,7 @@ export default function RatingFormFields({
           value={form.title}
           onTitleChange={onTitleChange}
           onSelect={onOmdbSelect}
+          inVault={inVault}
           disabled={disabled}
           invalid={!!errors.title}
           describedBy={errors.title ? 'title-error' : undefined}

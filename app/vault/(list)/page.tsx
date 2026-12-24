@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 const GRID_SELECT =
   'id, subgenre, secondary_tag, recommend, total, created_at, must_watch, ' +
   'atmosphere, story, characters, pacing, visuals, thrill, sound, impact, bonus, ' +
-  'movie:movies (title, year, runtime_min, poster_url, backdrop_url, director, tmdb_id, cast_list)';
+  'movie:movies (title, year, runtime_min, poster_url, backdrop_url, director, tmdb_id, cast_list, plot)';
 
 interface GridRow {
   id: string;
@@ -38,13 +38,23 @@ interface GridRow {
   bonus?: number | null;
   must_watch?: boolean | null;
   created_at: string;
-  movie: (Omit<VaultGridEntry['movie'], 'cast_names'> & { cast_list?: unknown[] | null }) | null;
+  movie: (Omit<VaultGridEntry['movie'], 'cast_names' | 'plot_line'> & { cast_list?: unknown[] | null; plot?: string | null }) | null;
+}
+
+/** The plot's first sentence, at most ~110 characters, cut at a word: enough to jog a memory. */
+function plotLine(plot: string | null | undefined): string | undefined {
+  const text = plot?.trim();
+  if (!text || text === 'N/A') return undefined;
+  const first = text.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? text;
+  if (first.length <= 110) return first;
+  return first.slice(0, 110).replace(/\s+\S*$/, '') + '…';
 }
 
 /** Project a full or partial row down to what the client needs (keeps the RSC payload small). */
 function toGridEntry(row: GridRow): VaultGridEntry {
   const m = row.movie;
   const poster = gridPosterUrl(m?.poster_url ?? null);
+  const line = plotLine(m?.plot);
   return {
     id: row.id,
     subgenre: row.subgenre,
@@ -65,6 +75,7 @@ function toGridEntry(row: GridRow): VaultGridEntry {
       director: m?.director ?? null,
       tmdb_id: m?.tmdb_id ?? null,
       cast_names: (m?.cast_list ?? []).map(castName).filter(Boolean).slice(0, CAST_SEARCHED),
+      ...(line ? { plot_line: line } : {}),
     },
   };
 }

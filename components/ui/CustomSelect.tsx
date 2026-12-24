@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Check, ChevronDown } from 'lucide-react';
 import ActionSheet from './ActionSheet';
 import { usePhone } from './usePhone';
+import { usePlacement } from './usePlacement';
+import { usePresence } from './usePresence';
 
 interface Option {
   value: string;
@@ -34,11 +36,13 @@ export default function CustomSelect({
   const [isOpen, setIsOpen] = useState(false);
   // Phones get the choices as a bottom sheet (big rows, drag down to close).
   const phone = usePhone();
+  const { mounted, closing } = usePresence(isOpen && !phone);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const baseId = useId();
+  usePlacement(isOpen && !phone, triggerRef, listRef);
   const listId = `${baseId}-list`;
 
   const selectedIndex = options.findIndex(o => o.value === value);
@@ -150,11 +154,11 @@ export default function CustomSelect({
         />
       )}
 
-      {isOpen && !phone && (
+      {mounted && !phone && (
         <ul
           ref={listRef}
           id={listId}
-          className={`custom-select-dropdown align-${align}`}
+          className={`custom-select-dropdown align-${align}${closing ? ' is-closing' : ''}`}
           role="listbox"
           aria-label={ariaLabel}
         >

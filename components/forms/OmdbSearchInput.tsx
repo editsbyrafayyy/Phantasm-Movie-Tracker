@@ -4,13 +4,23 @@ import { useState, useRef, useEffect } from 'react';
 import Image   from 'next/image';
 import { Film } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
+import Marked from '@/components/ui/Marked';
+import { usePlacement } from '@/components/ui/usePlacement';
+import { search as rankLocal } from '@/lib/search';
 import type { OmdbSearchHit } from '@/lib/types';
+
+// Answers already fetched this visit, by what was typed: going back is instant, and typing on
+// re-sorts an earlier, shorter answer at once while the full one is fetched.
+const answers = new Map<string, OmdbSearchHit[]>();
+const keyOf = (q: string) => q.trim().toLowerCase().replace(/\s+/g, ' ');
 
 interface OmdbSearchInputProps {
   value:         string;
   onTitleChange: (title: string) => void;
   /** Called when a suggestion is picked. The parent owns the title + id. */
   onSelect:      (hit: OmdbSearchHit) => void;
+  /** Marks the suggestions already in the vault. */
+  inVault?:      (hit: OmdbSearchHit) => boolean;
   disabled?:     boolean;
   id?:           string;
   invalid?:      boolean;
@@ -23,6 +33,7 @@ export default function OmdbSearchInput({
   value,
   onTitleChange,
   onSelect,
+  inVault,
   disabled = false,
   id = 'title',
   invalid = false,
@@ -37,6 +48,9 @@ export default function OmdbSearchInput({
   const abortRef     = useRef<AbortController | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef      = useRef<HTMLUListElement>(null);
+  const inputRef     = useRef<HTMLInputElement>(null);
+  // Above the field when the keyboard leaves no room below it.
+  usePlacement(open && results.length > 0, inputRef, listRef);
 
   useEffect(() => {
     if (active < 0 || !listRef.current) return;
@@ -92,6 +106,7 @@ export default function OmdbSearchInput({
       const data: unknown = await res.json();
       if (controller.signal.aborted) return;
       const hits = Array.isArray(data) ? (data as OmdbSearchHit[]) : [];
+      answers.set(keyOf(q), hits);
       setResults(hits);
       setOpen(hits.length > 0);
       setActive(-1);
@@ -132,7 +147,22 @@ export default function OmdbSearchInput({
 
     onTitleChange(q);
     cancelPending();
-    debounceRef.current = setTimeout(() => search(q), 350);
+    const key = keyOf(q);
+    const known = answers.get(key);
+    if (known) {
+      setResults(known);
+      setOpen(known.length > 0);
+      setActive(-1);
+      setLoading(false);
+      return;
+    }
+    // Something to show straight away: the longest earlier search this one continues, re-sorted.
+    const earlier = [...answers.keys()].filter(k => k.length >= 2 && key.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+    if (earlier) {
+      const quick = rankLocal(answers.get(earlier)!, q, h => [{ text: h.title }]);
+      if (quick.length) { setResults(quick); setOpen(true); setActive(-1); }
+    }
+    debounceRef.current = setTimeout(() => search(q), 200);
   }
 
   function handleSelect(hit: OmdbSearchHit) {
@@ -158,6 +188,7 @@ export default function OmdbSearchInput({
     <div className="omdb-wrap" ref={containerRef}>
       <div className="omdb-input-wrap">
         <input
+          ref={inputRef}
           id={id}
           type="text"
           role="combobox"
@@ -216,8 +247,9 @@ export default function OmdbSearchInput({
                 )}
               </div>
 
-              <span className="omdb-item-title">{hit.title}</span>
-              <span className="omdb-item-year">{hit.year}</span>
+              <span className="omdb-item-title"><Marked text={hit.title} query={value} /></span>
+              {inVault?.(hit) && <span className="omdb-item-owned">In your vault</span>}
+              <span className="omdb-item-year">{hit.kind === 'tv' ? `Series · ${hit.year}` : hit.year}</span>
             </li>
           ))}
 

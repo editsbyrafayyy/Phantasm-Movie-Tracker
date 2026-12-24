@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import type { ProfileStats } from '@/lib/profileStats';
 
 /** Compact year in review — only what the headline numbers don't already say. */
-export default function YearCard({ data }: { data: NonNullable<ProfileStats['year']> }) {
+export default function YearCard({ data, recapHref }: { data: NonNullable<ProfileStats['year']>; recapHref?: string }) {
   const delta = data.vsAllTime;
   return (
     <section className="stat-card stat-card-wide pstat-year" aria-labelledby="pstat-year">
@@ -43,6 +44,12 @@ export default function YearCard({ data }: { data: NonNullable<ProfileStats['yea
           </div>
         )}
       </dl>
+      {recapHref && (
+        <Link href={recapHref} className="pstat-year-recap">
+          The {data.year} recap
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      )}
     </section>
   );
 }

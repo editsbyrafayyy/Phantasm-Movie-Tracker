@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -26,10 +26,23 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  */
 export default function Modal({ onClose, title, labelledBy, size = 'md', className, hideClose, children }: ModalProps) {
   const panelRef  = useRef<HTMLDivElement>(null);
+  const rootRef   = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const titleId   = useId();
 
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
+  // Closing by the scrim, Escape or the X plays the exit first (a sheet slides back down).
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onCloseRef.current(); return; }
+    closingRef.current = true;
+    setClosing(true);
+    setTimeout(() => onCloseRef.current(), 160);
+  }, []);
+  const requestCloseRef = useRef(requestClose);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -43,7 +56,7 @@ export default function Modal({ onClose, title, labelledBy, size = 'md', classNa
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onCloseRef.current();
+        requestCloseRef.current();
         return;
       }
       if (e.key !== 'Tab' || !panel) return;
@@ -61,6 +74,22 @@ export default function Modal({ onClose, title, labelledBy, size = 'md', classNa
       document.body.style.overflow = prevOverflow;
       previouslyFocused?.focus?.();
     };
+  }, []);
+
+  // A phone keyboard covers the bottom of the screen without moving the page under it, which
+  // would hide the very field you're typing in on a bottom sheet. Lift the sheet above it.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const root = rootRef.current;
+    if (!vv || !root) return;
+    const lift = () => {
+      const covered = vv.scale > 1.01 ? 0 : window.innerHeight - vv.height - vv.offsetTop;
+      root.style.setProperty('--kb', `${covered > 80 ? Math.round(covered) : 0}px`);
+    };
+    lift();
+    vv.addEventListener('resize', lift);
+    vv.addEventListener('scroll', lift);
+    return () => { vv.removeEventListener('resize', lift); vv.removeEventListener('scroll', lift); };
   }, []);
 
   // On a phone the panel is a sheet: drag it down by its top strip to close it.
@@ -111,8 +140,8 @@ export default function Modal({ onClose, title, labelledBy, size = 'md', classNa
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="modal-root">
-      <div className="modal-scrim" onClick={onClose} aria-hidden="true" />
+    <div ref={rootRef} className={`modal-root${closing ? ' is-closing' : ''}`}>
+      <div className="modal-scrim" onClick={requestClose} aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
@@ -125,7 +154,7 @@ export default function Modal({ onClose, title, labelledBy, size = 'md', classNa
           <div className="modal-head">
             {title && <h2 id={titleId} className="modal-title">{title}</h2>}
             {!hideClose && (
-              <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Close">
+              <button type="button" className="icon-btn modal-close" onClick={requestClose} aria-label="Close">
                 <X size={18} />
               </button>
             )}
